@@ -20,6 +20,7 @@ Concepts and entities are conceptually separated into distinct **Bounded Context
 * [Thesis (Tesis)](#thesis)
 * [Scholarship (Beca)](#scholarship)
 * [Publication (Publicación)](#publication)
+* [Report (Reporte)](#report)
 
 ### 2. [Identity & Access Management (IAM) Bounded Context (Generic Subdomain)](#iam-context)
 *Generic security, user, and session layers specific to application access. Utilized by `memorias-web`.*
@@ -31,7 +32,6 @@ Concepts and entities are conceptually separated into distinct **Bounded Context
 * [System Option (Opción del Sistema)](#system-option)
 * [Audit Log (Log de Auditoría)](#audit-log)
 * [System Setting (Ajuste del Sistema)](#system-setting)
-* [Report (Reporte)](#report)
 
 ---
 
@@ -215,6 +215,25 @@ The Core Domain models represent the real-world entities and workflows of an aca
 
 ---
 
+<a id="report"></a>
+## Report (Reporte)
+* **Definition**: A Core Domain entity representing a custom report document (e.g. annual lab memory, specific project reports, or ad-hoc cv profiles). It dynamically structures, filters, and selects core domain data (publications, members, theses, etc.) based on saved configurations.
+* **Confidence Level**: `[Observed] (Conceptual Core Domain mapping)`
+* **Evidence**: [`schema.prisma:L261-269`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/prisma/schema.prisma#L261-L269)
+
+### Attributes & Fields
+| Field Name | Data Type | Constraints / Attributes | Description | Evidence & Confidence |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | `String` | Primary Key, UUID | Unique identifier of the report. | `[Observed]` L262 |
+| `title` | `String` | Required | Title of the report. | `[Observed]` L263 |
+| `blocks` | `Json` | Required, JSON | Array layout definition of filtering report blocks (captures filtering, grouping, and selection criteria). | `[Observed]` L264 |
+| `userId` | `String` | Foreign Key | Owner ID who created the report template. | `[Observed]` L265 |
+
+### Relationships
+* **User**: Many-to-One -> Belongs to the registered [User](#user) in the IAM context who designed and owns the report template.
+
+---
+
 <a id="iam-context"></a>
 # 🔵 Identity & Access Management (IAM) Bounded Context
 
@@ -268,7 +287,7 @@ The Identity & Access Management models represent a Generic Subdomain containing
 <a id="admin-context"></a>
 # 🟡 Supporting & System Administration Context
 
-The Supporting and System Administration Context contains supporting subdomains and cross-cutting infrastructural concerns necessary to run and configure the application, persist logs, edit forms, and compose reporting outputs.
+The Supporting and System Administration Context contains supporting subdomains and cross-cutting infrastructural concerns necessary to run and configure the application, persist logs, and edit forms.
 
 <a id="system-option"></a>
 ## System Option (Opción del Sistema)
@@ -317,22 +336,3 @@ The Supporting and System Administration Context contains supporting subdomains 
 | :--- | :--- | :--- | :--- | :--- |
 | `key` | `String` | Primary Key | Variable identification key. | `[Observed]` L255 |
 | `value` | `String` | Required, Text | Variable string value. | `[Observed]` L256 |
-
----
-
-<a id="report"></a>
-## Report (Reporte)
-* **Definition**: A custom report template layout designed and saved by a user to display filtered summaries of lab deliverables.
-* **Confidence Level**: `[Observed]`
-* **Evidence**: [`schema.prisma:L261-269`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/prisma/schema.prisma#L261-L269)
-
-### Attributes & Fields
-| Field Name | Data Type | Constraints / Attributes | Description | Evidence & Confidence |
-| :--- | :--- | :--- | :--- | :--- |
-| `id` | `String` | Primary Key, UUID | Unique identifier of the report. | `[Observed]` L262 |
-| `title` | `String` | Required | Title of the report. | `[Observed]` L263 |
-| `blocks` | `Json` | Required, JSON | Array layout definition of filtering report blocks. | `[Observed]` L264 |
-| `userId` | `String` | Foreign Key | Owner ID who created the report. | `[Observed]` L265 |
-
-### Relationships
-* **User**: Many-to-One -> Belongs to the registered [User](#user) in the IAM context who designed and saved the report block layout.
