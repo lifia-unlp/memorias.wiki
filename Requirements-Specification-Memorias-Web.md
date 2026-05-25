@@ -238,3 +238,218 @@ All entities mapped in this specification correspond strictly to the definitions
 
 ### 9. Open Questions
 * **OAuth Account Linking Policies**: If a user logs in with Google first, and then tries to log in with GitHub using the same email address, the system throws `OAuthAccountNotLinked`. We should document the exact manual merge/linking process for administrators.
+
+---
+
+## 📚 Module B: Member Profiles and CV Management
+
+This module covers the public researcher directory, detailed bilingual CV resumes, profile creation, edits, dynamic dropdown academic roles, and strict referential deletion checks.
+
+---
+
+### 1. Application Overview (Module B)
+The system exposes a public researcher directory with pagination, search tags, and a dynamic "Hide former members" filter. Behind the scenes, privileged actors (`EDITOR` and `ADMIN` roles) can create, update, and delete [Member](Shared-Domain-Glossary#member) records. Deletions are strictly governed by a referential integrity protection rule that blocks profiles from being deleted if they are linked to active research deliverables.
+
+---
+
+### 2. Screen Inventory
+
+#### Screen B1: Researchers Directory Page (`/members`)
+* **Purpose**: Directory catalog listing all research laboratory members.
+* **Observable Interface Widgets**:
+  * **Hero Banner**: Displays high-contrast title and description. Contains the "Add Researcher" button (visible only to `EDITOR` or `ADMIN`).
+  * **Search Keywords Input**: Textbox filtering cards in real-time by name, position, or tags.
+  * **Hide Former Members Switch**: Toggles inclusion/exclusion of past members (defined as having an `endDate` in the past). Checked by default.
+  * **Position Select Dropdown**: Filters cards by dynamic laboratory roles (e.g. Director, Assistant). Options are populated directly from active positions in the database.
+  * **Paging Limit Selector**: Configures pagination size (10, 20, 30, 100 items per page).
+  * **Researcher Cards Grid**: Displays summaries for each researcher:
+    * Avatar image (or initials fallback).
+    * Name and Lab Position (linking to `/members/[slug]`).
+    * Academic credentials (highest degree, CONICET rank, institutional email).
+    * Tag Badge Chips: Up to 3 categorization interest badges (e.g., `#AI`, `#HCI`).
+* **Flows & Navigation**:
+  * Changing search inputs or dropdown selects updates URL query parameters via transitions and resets page offsets.
+  * Clicking a card navigates to `/members/[slug]`.
+
+#### Screen B2: Member Detail Page (`/members/[slug]`)
+* **Purpose**: Public profile page displaying a researcher's complete curriculum summary, contacts, and linked research records.
+* **Observable Interface Widgets**:
+  * **Sidebar Profile Card**: Renders profile photo, name, lab position, degree details, CONICET/CIC ranks, active links (institutional/personal emails, personal website, ORCID ID), and tags.
+  * **Administrative Actions Panel**: (Visible only to `EDITOR` or `ADMIN`) contains "Edit Profile" button and "Delete Member" button.
+  * **Bilingual CV Tabs**: Interactive tabs (`English` and `Spanish`) switching the rendered CV bio text and research interests.
+  * **Linked Assets Directories**:
+    * **Related Projects**: List of linked active or past research [Projects](Shared-Domain-Glossary#project).
+    * **Related Theses**: Directory of supervised or authored student [Theses](Shared-Domain-Glossary#thesis).
+    * **Related Scholarships**: List of awarded student [Scholarships](Shared-Domain-Glossary#scholarship).
+    * **Related Publications**: Complete bibliography of co-authored academic [Publications](Shared-Domain-Glossary#publication) sorted by year.
+
+#### Screen B3: Member Form Page (`/members/new` & `/members/[slug]/edit`)
+* **Purpose**: Curator interface to create new or modify existing researcher profiles.
+* **Observable Interface Widgets**:
+  * **Bilingual Name Fields**: `First Name` (Required) and `Last Name` (Required).
+  * **SEO Slug Field**: Normalized slug path (Auto-generated from name inputs by default, with a status Chip and a manual override "Reset Auto" button).
+  * **Accreditation Select Dropdowns**: Dropdown menus for *Position at Lab*, *UNLP Academic Position*, *CONICET Category*, and *CIC Position* (dynamic list values loaded from `SystemOption` configurations).
+  * **Classification Tag Widget**: A tagging selector allowing adding/deleting multiple keywords.
+  * **Bilingual CV textareas**: Rich description input boxes for CV summary and research interests in both English and Spanish.
+  * **Bilingual General Notes**: Administrative internal metadata notes.
+* **Flows & Navigation**:
+  * Clicking "Cancel" returns to `/members/[slug]` or `/members`.
+  * Submitting invokes Server Actions, revalidates caches, and redirects to the profile page.
+
+---
+
+### 3. Requirements-Analysis Scenarios
+
+#### Scenario B1: Search and Filter Researchers
+* **Actor**: [User](Shared-Domain-Glossary#user) (Visitor)
+* **Goal**: Search the laboratory directory for AI specialists who are currently active.
+* **Preconditions**:
+  * The actor is on the `/members` directory page.
+* **Trigger**: The actor types keywords into the search box and filters by position.
+* **Main Flow**:
+  1. The actor types `"Machine Learning"` into the search box.
+  2. The system filters cards by matching keywords in name, position, or tags.
+  3. The actor checks the "Hide former members" toggle.
+  4. The system evaluates the `endDate` of all researchers and filters out profiles where the date is in the past.
+  5. The actor selects `"Doctoral Fellow"` from the Position dropdown.
+  6. The system pushes parameters (`?query=machine-learning&position=Doctoral+Fellow`) via transitions and paginates the matched cards.
+* **Postconditions**: The matching researcher cards are rendered in alphabetical order (by last name, then first name).
+* **Involved Screens**: [Researchers Directory Page (`/members`)](#screen-b1).
+* **Involved Entities**: [Member (Miembro)](Shared-Domain-Glossary#member).
+* **Evidence**: [`members/page.tsx:L33-88`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/members/page.tsx#L33-L88), [`members/MemberFilters.tsx:L25-62`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/members/MemberFilters.tsx#L25-L62).
+* **Confidence**: `[Observed]`
+
+#### Scenario B2: Create Researcher Profile
+* **Actor**: `EDITOR` or `ADMIN`
+* **Goal**: Register a new scientific collaborator in the directory.
+* **Preconditions**:
+  * The actor is authenticated and authorized as an Editor or Administrator.
+  * The actor has navigated to `/members/new`.
+* **Trigger**: The actor fills out the profile form and clicks "Create Profile".
+* **Main Flow**:
+  1. The actor inputs First Name `"Alejandro"` and Last Name `"Fernandez"`.
+  2. The system automatically populates the SEO Slug to `alejandro-fernandez`.
+  3. The actor selects the Lab Position and CONICET Rank from the dropdown options.
+  4. The actor inputs professional links, registers two tag keywords, and types CV summaries in English and Spanish.
+  5. The actor clicks "Create Profile".
+  6. The system executes the `createMember` server action.
+  7. The system normalizes tags, generates safe URL values, inserts the record into the `Member` database table, and appends a `CREATE` action record to the `AuditLog` table.
+  8. The system revalidates the `/members` path cache and redirects the actor to the directory list.
+* **Alternative Flows**:
+  * **Custom SEO Slug**: The actor overrides the default slug and enters `dr-alejandro-fernandez` to set a custom URL.
+* **Error or Empty States**:
+  * **Duplicate Slug**: If another member already has the slug `alejandro-fernandez`, the server action rejects the insertion with a duplicate error banner.
+* **Postconditions**: The new member profile is permanently saved in the database, logged in the audit log, and instantly rendered in the directory.
+* **Involved Screens**: [Member Form Page (`/members/new`)](#screen-b3), [Researchers Directory Page (`/members`)](#screen-b1).
+* **Involved Entities**: [Member (Miembro)](Shared-Domain-Glossary#member), [Audit Log (Log de Auditoría)](Shared-Domain-Glossary#audit-log).
+* **Evidence**: [`members/actions.ts:L20-94`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/members/actions.ts#L20-L94), [`members/MemberForm.tsx:L47-87`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/members/MemberForm.tsx#L47-L87).
+* **Confidence**: `[Observed]`
+
+#### Scenario B3: Delete Researcher Profile with Active References (Referential Block)
+* **Actor**: `EDITOR` or `ADMIN`
+* **Goal**: Attempt to delete a member profile that has active project or thesis relations.
+* **Preconditions**:
+  * The target member has active many-to-many references (e.g. is linked as a co-author on 3 [Publications](Shared-Domain-Glossary#publication) and is a member of 1 [Project](Shared-Domain-Glossary#project)).
+  * The actor is on the target `/members/[slug]` page.
+* **Trigger**: The actor clicks the "Delete Member" button and clicks "Confirm Delete" inside the verification dialog.
+* **Main Flow**:
+  1. The system invokes the `deleteMember` server action.
+  2. The server queries the database to find many-to-many associations linking the member's ID to `Project`, `Thesis`, `Scholarship`, and `Publication` tables.
+  3. The server detects active references, cancels the deletion request, and returns a referential block status code (`REFERENTIAL_BLOCK`) alongside the complete, grouped list of conflicting records.
+  4. The client-side button catches the referential block, closes the standard confirmation dialog, and opens the **Referral Block Dialog**.
+  5. The dialog warns the actor that deletion is blocked and renders a categorized list of all conflicting projects and publications.
+  6. The actor reads the warning and clicks one of the linked publications to navigate and resolve the reference.
+* **Postconditions**: The database record is safely preserved, and the administrator is provided with direct, clickable navigation paths to resolve references.
+* **Involved Screens**: [Member Detail Page (`/members/[slug]`)](#screen-b2), [DeleteMemberButton Dialogs](#screen-b2).
+* **Involved Entities**: [Member (Miembro)](Shared-Domain-Glossary#member), [Project (Proyecto)](Shared-Domain-Glossary#project), [Publication (Publicación)](Shared-Domain-Glossary#publication).
+* **Evidence**: [`members/actions.ts:L163-212`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/members/actions.ts#L163-L212), [`members/[slug]/DeleteMemberButton.tsx:L120-272`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/members/%5Bslug%5D/DeleteMemberButton.tsx#L120-L272).
+* **Confidence**: `[Observed]`
+
+#### Scenario B4: Perform Safe Clean Deletion
+* **Actor**: `EDITOR` or `ADMIN`
+* **Goal**: Safely delete a member profile that has no references.
+* **Preconditions**:
+  * The target member profile has no active many-to-many associations in projects, publications, fellowships, or theses.
+* **Trigger**: The actor clicks the "Delete Member" button and confirms deletion.
+* **Main Flow**:
+  1. The system invokes the `deleteMember` server action.
+  2. The server verifies that no database tables contain relations referencing this member.
+  3. The server executes a database `DELETE` query on the `Member` table.
+  4. The server appends a `DELETE` audit log entry with details to the `AuditLog` table.
+  5. The server revalidates path caches and returns success.
+  6. The client redirects the actor back to the directory list page `/members`.
+* **Postconditions**: The database record is permanently removed, logged in audit tracking, and omitted from active screens.
+* **Involved Screens**: [Member Detail Page (`/members/[slug]`)](#screen-b2), [Researchers Directory Page (`/members`)](#screen-b1).
+* **Involved Entities**: [Member (Miembro)](Shared-Domain-Glossary#member), [Audit Log (Log de Auditoría)](Shared-Domain-Glossary#audit-log).
+* **Evidence**: [`members/actions.ts:L214-224`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/members/actions.ts#L214-L224), [`members/[slug]/DeleteMemberButton.tsx:L45-51`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/members/%5Bslug%5D/DeleteMemberButton.tsx#L45-L51).
+* **Confidence**: `[Observed]`
+
+---
+
+### 4. Business Rules
+
+#### Rule B1: Active Editor or Admin Authorization Tier
+* **Constraint**: All mutate actions (`CREATE`, `UPDATE`, `DELETE`) on researcher profiles must be rejected immediately unless the user has an active authenticated session and holds either the `EDITOR` or `ADMIN` role.
+* **Evidence**: [`members/actions.ts:L9-18`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/members/actions.ts#L9-L18)
+* **Confidence**: `[Observed]`
+
+#### Rule B2: Strict Referential Integrity Protection
+* **Constraint**: A member profile cannot be deleted if it is linked to any active record in the database (`Project`, `Thesis`, `Scholarship`, or `Publication`). The deletion must be programmatically blocked, and the admin must be prompted with details of the blocking references.
+* **Evidence**: [`members/actions.ts:L196-212`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/members/actions.ts#L196-L212)
+* **Confidence**: `[Observed]`
+
+#### Rule B3: Automatic Normalized SEO Slug Generation
+* **Constraint**: When creating or editing a profile, if a custom slug is not provided, the system must automatically generate a safe slug from `firstName` and `lastName` by converting characters to lowercase, stripping accents/diacritics, replacing non-alphanumeric characters with hyphens, and removing leading/trailing hyphens. Slug uniqueness is strictly enforced in the database.
+* **Evidence**: [`members/actions.ts:L32-46`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/members/actions.ts#L32-L46), [`members/MemberForm.tsx:L55-66`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/members/MemberForm.tsx#L55-L66)
+* **Confidence**: `[Observed]`
+
+#### Rule B4: Former Member Exclusion Default
+* **Constraint**: In directory lists, if a member's `endDate` is set and is prior to the current system date (excluding hours), the member is classified as "former" and omitted by default from all list rendering, unless the user explicitly unchecks the "Hide former members" filter toggle.
+* **Evidence**: [`members/page.tsx:L58-71`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/members/page.tsx#L58-L71)
+* **Confidence**: `[Observed]`
+
+#### Rule B5: Mandatory Audit Logging Accountability
+* **Constraint**: Every successful profile mutation (Create, Update, or Delete) must immediately execute a write log into the `AuditLog` database table, capturing the action type, the target member profile ID, the slug, and details of the executing user.
+* **Evidence**: [`members/actions.ts:L90`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/members/actions.ts#L90), [`members/actions.ts:L156`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/members/actions.ts#L156), [`members/actions.ts:L220`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/members/actions.ts#L220)
+* **Confidence**: `[Observed]`
+
+---
+
+### 5. Data and API Contracts
+
+#### Server Action: `createMember`
+* **Contract Endpoint**: Server Action call in `MemberForm` on `/members/new` page.
+* **Input Parameters (FormData)**:
+  * `firstName` (String, Required), `lastName` (String, Required), `slug` (String, Optional).
+  * `startDate` / `endDate` (ISO Date Strings, Optional).
+  * Professional dropdown options (`positionAtLab`, `positionAtUnlp`, `positionAtCONICET`, `positionAtCIC`).
+  * Text credentials (`highestDegree`, `sicadiCategory`, `category`).
+  * Contact and URLs (`personalEmail`, `institutionalEmail`, `phone`, `webPage`, `orcid`, `dblpProfile`, `googleResearchProfile`, `researchGateProfile`, `avatarUrl`).
+  * Rich descriptions (`shortCvInEnglish`, `shortCvInSpanish`, `interestsInEnglish`, `interestsInSpanish`, `affiliations`, `notes`).
+  * `tags` (Comma-separated strings, Optional).
+* **Outputs**:
+  * Success JSON: `{ success: true }`
+  * Throws `Error` upon validation failure.
+* **Evidence**: [`members/actions.ts:L20-94`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/members/actions.ts#L20-L94)
+* **Confidence**: `[Observed]`
+
+#### Server Action: `deleteMember`
+* **Contract Endpoint**: Server Action call in `DeleteMemberButton`.
+* **Input Parameters**: `memberId` (String).
+* **Outputs**:
+  * Success JSON: `{ success: true }`
+  * Referential Block JSON: `{ success: false, error: "REFERENTIAL_BLOCK", references: { projects, theses, scholarships, publications } }`
+  * Throws `Error` upon unauthorized access.
+* **Evidence**: [`members/actions.ts:L163-224`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/members/actions.ts#L163-L224)
+* **Confidence**: `[Observed]`
+
+---
+
+### 6. Negative Findings
+* **No Bulk Profile Import**: Bulk researcher uploads or CSV parsing tools are **not observed** in the codebase. Profiles must be created individually via the manual editor.
+* **No Hard Cascade Deletes**: Hard cascade deactivations or automated relational cleanup options are **not observed** on deletion. Active relations must always be removed manually.
+
+---
+
+### 7. Open Questions
+* **Member to User Account Mapping**: We observed that while a system `User` links to a `Member` profile via `User.memberId`, there is no explicit UI screen to manage this linking for standard editors. We should examine the administrator dashboard (`/admin`) to confirm if admins manage this context mapping.
