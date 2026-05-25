@@ -741,3 +741,1171 @@ The system exposes a public directory of academic research projects with paginat
 
 ### 7. Open Questions
 * **Budget Visibility and Copilot Masking**: The Copilot context uses Pydantic mappings that exclude budget fields (`amount`) for privacy. We should verify if there are other fields in `Project` which are masked from external API or LLM processing.
+
+---
+
+## 📚 Module D: Theses & Career Tracking
+
+This module covers the academic theses catalog, dynamic search and status/level filtering, detailed student progress tracking, linked research resources (manuscripts, websites), curation forms, and relationships connecting theses to lab members, projects, fellowships, and co-authored publications.
+
+---
+
+### 1. Application Overview (Module D)
+The system exposes a public directory of academic theses with progress tracking, search keywords, and associated lab members. Curators (users holding [EDITOR](Shared-Domain-Glossary#role) or [ADMIN](Shared-Domain-Glossary#role) roles) can create, edit, and delete [Thesis](Shared-Domain-Glossary#thesis) profiles. Thesis records track critical academic parameters such as student name, academic level (PhD, Masters, Grade), university careers, advisors (directors/co-directors), timelines, completion progress percentages (ranging from 0% to 100% in intervals of 10%), manuscript download links, and website links. Unlike other core entities, theses can be cleanly deleted without a referential check blocking the deletion.
+
+---
+
+### 2. Screen Inventory
+
+#### Screen D1: Academic Theses Catalog Page (`/theses`)
+* **Purpose**: Directory catalog listing all research laboratory theses.
+* **Observable Interface Widgets**:
+  * **Hero Banner**: Displays high-contrast title "Academic Theses" and description over a styled gradient backdrop (`linear-gradient(135deg, var(--mui-palette-primary-main) 0%, var(--mui-palette-primary-dark) 100%)`) with an overlay wave SVG element. Contains the "Add Thesis" button (visible only to [EDITOR](Shared-Domain-Glossary#role) or [ADMIN](Shared-Domain-Glossary#role) roles).
+  * **Thesis Filters component**:
+    * **Search Keywords Input**: Textbox named `q` that filters theses in real-time by title, student, director/co-director, or career.
+    * **Level Dropdown**: Select menu named `level` populating values dynamically from [System Option](Shared-Domain-Glossary#system-option) lookups under `listName = thesisLevel` (e.g. PhD, Masters, Grade).
+    * **Status Dropdown**: Select menu named `status` filtering by Ongoing (progress < 100% or null) or Completed (progress = 100%).
+    * **Limit Select Dropdown**: Menu `limit` configuring pagination size (10, 20, 30, or 100 items per page).
+    * **Loading Transition Callout**: (Visible when filtering is active) displays a pulsing text indicator.
+  * **Theses Cards Grid**: Renders card items containing:
+    * Level Badge Chip: Outlined metadata badge displaying the academic level (e.g. PhD).
+    * Status Badge Chip: High-contrast chip displaying "Completed" (green) or "X% Progress" (orange).
+    * Thesis Title (links to `/theses/[slug]`).
+    * Timeline Details Box: Timeline years (`Timeline: startYear – endYear` or `Completed`/`Ongoing`), Student Name, Director Name, and Co-Director Name.
+    * Summary Snippet: Renders up to 3 lines of the thesis summary abstract.
+    * Progress Bar: Renders a horizontal completion progress indicator (if progress < 100%).
+    * Keyword Badges: Badge chips displaying `#tag` (up to 4 tags are shown).
+  * **Pagination Component**: Bottom controls to navigate across pages.
+* **Flows & Navigation**:
+  * Selecting any dropdown option or typing search queries triggers URL parameter transitions via router pushes (`?q=query&level=level&status=status`), resetting page offsets.
+  * Clicking a card navigates to `/theses/[slug]`.
+  * Clicking "Add Thesis" navigates to `/theses/new`.
+
+#### Screen D2: Thesis Detail Page (`/theses/[slug]`)
+* **Purpose**: Public detail view of a thesis, detailing its abstract, academic parameters, completion progress bar, and associated laboratory deliverables.
+* **Observable Interface Widgets**:
+  * **Hero Header Banner**: Gradient banner rendering level chip, thesis title, timeline, progress chip, "Edit Thesis" button, and "Delete Thesis" button.
+  * **Left Column**:
+    * **Thesis Abstract Card**: Renders the full `summary` text (respecting white space formatting), or a placeholder italic text if empty.
+    * **Related Projects Card**: (Rendered only if associated projects exist) list of research [Projects](Shared-Domain-Glossary#project) supporting the thesis.
+    * **Related Publications Card**: (Rendered only if co-authored publications exist) list of papers generated from the thesis sorted by year.
+  * **Right Sidebar**:
+    * **Thesis Profile Details Card**: Lists the `Student`, `Career / Program`, `Director`, `Co-Director`, `Thesis Committee Advisors` (other advisors), completion progress bar and chip, `Download Thesis Manuscript` button (visible only if a PDF link is configured), and a `Visit Website` button.
+    * **Involved Lab Members Card**: Renders a list displaying each associated member's photo avatar, full name (clicking navigates to `/members/[slug]`), and lab position.
+    * **Related Scholarships Card**: (Rendered only if associated scholarships exist) lists fellowships supporting the student.
+    * **Keywords Card**: Lists classification keywords and tag cloud badges.
+* **Flows & Navigation**:
+  * Clicking "Edit Thesis" navigates to `/theses/[slug]/edit`.
+  * Clicking "Delete Thesis" triggers the Delete Confirmation Dialog.
+  * Clicking related researchers or deliverables redirects to their respective detail pages.
+
+#### Screen D3: Thesis Form Page (`/theses/new` & `/theses/[slug]/edit`)
+* **Purpose**: Content management interface allowing authorized curators to register new or modify existing academic theses.
+* **Observable Interface Widgets**:
+  * **Thesis Title TextField**: Standard text input (Required).
+  * **SEO Slug TextField**: Route URL path input (Required). Displays an "Auto-Generated" green badge chip if the slug is set to automatically track the title, or a "Reset Auto" button if the actor has overridden the slug.
+  * **Featured Thesis Switcher**: Highlights this thesis in dashboard feeds. Rendered in a highlighted dashed Box container.
+  * **Leadership & Metadata TextFields**: `Student Name`, `Career Name`, `Director Name`, `Co-Director Name`, and `Other Advisors`.
+  * **Select Dropdowns**: `Thesis Level` (loaded dynamically from [System Option](Shared-Domain-Glossary#system-option) lookups) and `Thesis Progress` select (progressOptions: 0% to 100% in intervals of 10%).
+  * **Resources & Timelines TextFields**: `Start Date`, `End Date (or Defense Date)`, `Thesis Manuscript PDF Link`, and `Thesis Website`.
+  * **Summary textarea**: Multiline text editor (6 rows).
+  * **Keywords Input**: Textbox managing classification keywords.
+  * **Research Topics Widget**: Tag creator managing thesis keyword tags.
+  * **Multi-Selectors Grid**: Special list selectors:
+    * `MemberSelector`: Association checkbox grid with search filter.
+    * `ProjectSelector`: Project association checkbox grid.
+    * `ScholarshipSelector`: Scholarship association checkbox grid.
+    * `PublicationSelector`: Publication association checkbox grid.
+* **Flows & Navigation**:
+  * Typing in `Thesis Title` auto-generates the lowercase URL-safe slug unless the user manually edits the `SEO Slug` field (marking it as overridden).
+  * Clicking "Reset Auto" deletes manual overrides and syncs the slug back to the title's input.
+  * Clicking "Cancel" returns the actor to `/theses/[slug]` or `/theses`.
+  * Submitting form performs validate checks. If a duplicate title is returned, a confirm dialog is shown asking the user whether they want to bypass validation.
+
+---
+
+### 3. Requirements-Analysis Scenarios
+
+#### Scenario D1: Register Thesis
+* **Actor**: [EDITOR](Shared-Domain-Glossary#role) or [ADMIN](Shared-Domain-Glossary#role)
+* **Goal**: Create a new student thesis profile in the academic directory.
+* **Preconditions**:
+  * The actor has an active authenticated session holding Curator permissions.
+  * The actor is on the `/theses/new` page.
+* **Trigger**: The actor inputs thesis parameters and clicks "Create Thesis".
+* **Main Flow**:
+  1. The actor inputs Thesis Title `"Adaptive User Modeling in Web Portals"`.
+  2. The system automatically normalizes and sets the SEO Slug value to `"adaptive-user-modeling-in-web-portals"`.
+  3. The actor inputs Student `"Maria G. Rossi"`, Career `"Doctorado en Informática"`, selects Level `"PhD"`, and selects Progress `"10%"`.
+  4. The actor inputs Director `"Alejandro Fernandez"` and Co-Director `"Jose Delle Ville"`.
+  5. The actor selects one associated project and one co-authored publication using selectors.
+  6. The actor clicks "Create Thesis".
+  7. The system queries the database to ensure no matching thesis title exists case-insensitively.
+  8. The system invokes the `createThesis` Server Action, inserting the new record into the `Thesis` database table, establishing many-to-many connections with selected member profiles and projects, writing a `CREATE` log to the [Audit Log](Shared-Domain-Glossary#audit-log) table, revalidating the `/theses` cache, and redirecting back to `/theses`.
+* **Alternative Flows**:
+  * **Bypassing Duplicate Title Interceptor**:
+    * If the title match check detects a duplicate title record, the server returns a duplicate error.
+    * The client form catches the status and displays a browser confirmation modal: `"A thesis titled 'Adaptive User Modeling in Web Portals' already exists. Do you want to save this thesis entry anyway?"`.
+    * The actor clicks "OK" to bypass.
+    * The client appends `"ignoreDuplicateCheck" = "true"` to the form data and resubmits.
+    * The server action receives the bypass parameter, ignores the title check, and successfully registers the thesis.
+* **Error or Empty States**:
+  * **Missing Required Fields**: If the thesis title is empty, the form displays the validation warning and halts the submission.
+  * **Duplicate Slug Clash**: If another thesis already uses the slug `"adaptive-user-modeling-in-web-portals"`, the action fails with the warning `"The slug 'adaptive-user-modeling-in-web-portals' is already taken. Please customize it."`
+* **Postconditions**: The new thesis profile is successfully inserted, related members and projects linked, an audit entry captured, and the directory lists the thesis.
+* **Involved Screens**: [Thesis Form Page (`/theses/new`)](#screen-d3), [Academic Theses Catalog Page (`/theses`)](#screen-d1).
+* **Involved Entities**: [Thesis (Tesis)](Shared-Domain-Glossary#thesis), [Member (Miembro)](Shared-Domain-Glossary#member), [Project (Proyecto)](Shared-Domain-Glossary#project), [Publication (Publicación)](Shared-Domain-Glossary#publication), [Audit Log (Log de Auditoría)](Shared-Domain-Glossary#audit-log).
+* **Evidence**: [`theses/actions.ts:L20-121`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/theses/actions.ts#L20-L121), [`theses/ThesisForm.tsx:L147-206`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/theses/ThesisForm.tsx#L147-L206).
+* **Confidence**: `[Observed]`
+
+#### Scenario D2: Update Thesis Progress
+* **Actor**: [EDITOR](Shared-Domain-Glossary#role) or [ADMIN](Shared-Domain-Glossary#role)
+* **Goal**: Update defense dates, completion percentage, and links to research publications.
+* **Preconditions**:
+  * The target thesis record exists.
+  * The actor is on the `/theses/[slug]/edit` form screen.
+* **Trigger**: The actor changes the progress dropdown and defense dates, and clicks "Save Changes".
+* **Main Flow**:
+  1. The actor views the `Thesis Progress` select dropdown and updates progress from `"80%"` to `"100% (Completed)"`.
+  2. The actor enters a defense date in the End Date picker.
+  3. The actor inputs the SEDICI manuscript link in the `Thesis Manuscript PDF Link` URL field.
+  4. The actor selects the student's co-authored paper in the `Related Publications Selection` grid.
+  5. The actor clicks "Save Changes".
+  6. The system executes the `updateThesis` Server Action.
+  7. The server updates the record in the `Thesis` database table, overwrites many-to-many connections using Prisma's `set` operation, writes an `UPDATE` log to the [Audit Log](Shared-Domain-Glossary#audit-log), revalidates paths, and redirects back to `/theses/[slug]`.
+* **Postconditions**: The thesis progress indicators, defense date, manuscript download link, and co-authored publication are permanently updated and rendered.
+* **Involved Screens**: [Thesis Form Page (`/theses/[slug]/edit`)](#screen-d3), [Thesis Detail Page (`/theses/[slug]`)](#screen-d2).
+* **Involved Entities**: [Thesis (Tesis)](Shared-Domain-Glossary#thesis), [Publication (Publicación)](Shared-Domain-Glossary#publication), [Audit Log (Log de Auditoría)](Shared-Domain-Glossary#audit-log).
+* **Evidence**: [`theses/actions.ts:L169-217`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/theses/actions.ts#L169-L217), [`theses/ThesisForm.tsx:L170-173`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/theses/ThesisForm.tsx#L170-L173).
+* **Confidence**: `[Observed]`
+
+#### Scenario D3: Filter Theses by Level
+* **Actor**: [User](Shared-Domain-Glossary#user) (Visitor)
+* **Goal**: Filter the academic theses directory to display only PhD-level theses.
+* **Preconditions**:
+  * The actor is on the `/theses` directory page.
+* **Trigger**: The actor selects `"PhD"` from the Level dropdown.
+* **Main Flow**:
+  1. The actor clicks the Level select dropdown and selects `"PhD"`.
+  2. The system captures the selection and transitions the browser URL to `?level=PhD`.
+  3. The server queries `SystemOption` lookups dynamically to render the active level dropdown options.
+  4. The server queries database applying `where: { level: 'PhD' }`, ordered by `endDate desc`, `startDate desc`.
+  5. The client displays the filtered PhD thesis cards.
+* **Postconditions**: Only theses registered as PhD level are listed.
+* **Involved Screens**: [Academic Theses Catalog Page (`/theses`)](#screen-d1).
+* **Involved Entities**: [Thesis (Tesis)](Shared-Domain-Glossary#thesis), [System Option (Opción del Sistema)](Shared-Domain-Glossary#system-option).
+* **Evidence**: [`theses/page.tsx:L45-47`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/theses/page.tsx#L45-L47), [`theses/page.tsx:L95-103`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/theses/page.tsx#L95-L103), [`theses/ThesisFilters.tsx:L33-44`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/theses/ThesisFilters.tsx#L33-L44).
+* **Confidence**: `[Observed]`
+
+---
+
+### 4. Business Rules
+
+#### Rule D1: Curator Authorization Tier
+* **Constraint**: All mutating operations (`CREATE`, `UPDATE`, `DELETE`) on thesis profiles must be rejected immediately unless the user has an active authenticated session holding either the [EDITOR](Shared-Domain-Glossary#role) or [ADMIN](Shared-Domain-Glossary#role) role.
+* **Evidence**: [`theses/actions.ts:L9-18`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/theses/actions.ts#L9-L18)
+* **Confidence**: `[Observed]`
+
+#### Rule D2: Structured Progress Milestones
+* **Constraint**: Thesis completion progress is strictly defined as an integer ranging from `0` to `100` in steps of `10` (populated via progress options dropdown menu).
+* **Evidence**: [`theses/ThesisForm.tsx:L225`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/theses/ThesisForm.tsx#L225), [`theses/page.tsx:L272-287`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/theses/page.tsx#L272-L287)
+* **Confidence**: `[Observed]`
+
+#### Rule D3: Title Duplicate Interceptor Bypass
+* **Constraint**: Unless explicitly bypassed by sending `ignoreDuplicateCheck = true`, the system must prevent the registration of multiple theses with identical titles (compared case-insensitively). The client-side form captures this block and prompts the user with a browser confirmation modal to allow the bypass.
+* **Evidence**: [`theses/actions.ts:L31-46`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/theses/actions.ts#L31-L46), [`theses/ThesisForm.tsx:L177-194`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/theses/ThesisForm.tsx#L177-L194)
+* **Confidence**: `[Observed]`
+
+#### Rule D4: Dynamic Option Level Categorization
+* **Constraint**: Dropdown academic levels are dynamically fetched from the database lookups in [System Option](Shared-Domain-Glossary#system-option) under `listName = thesisLevel`. If no options exist, defaults to `["PhD", "Masters", "Grade"]`.
+* **Evidence**: [`theses/page.tsx:L95-103`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/theses/page.tsx#L95-L103)
+* **Confidence**: `[Observed]`
+
+#### Rule D5: Clean Orphan Deletion (No Referential Block)
+* **Constraint**: Unlike projects and members, there is **no observed referential block** preventing the deletion of a thesis. Deletion is executed directly without checks for associated publications, projects, or scholarships.
+* **Evidence**: [`theses/actions.ts:L219-230`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/theses/actions.ts#L219-L230)
+* **Confidence**: `[Observed]`
+
+#### Rule D6: Mandatory Audit Log Tracking
+* **Constraint**: Every successful thesis creation, modification, or deletion must instantly generate an entry in the transactional [Audit Log](Shared-Domain-Glossary#audit-log) table, recording the action type, entity type `"Thesis"`, thesis ID, slug, and curator details.
+* **Evidence**: [`theses/actions.ts:L114`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/theses/actions.ts#L114), [`theses/actions.ts:L209`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/theses/actions.ts#L209), [`theses/actions.ts:L226`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/theses/actions.ts#L226)
+* **Confidence**: `[Observed]`
+
+#### Rule D7: Plural Directors Legacy Field
+* **Constraint**: The fields `director` and `coDirector` are named singular in the database schema to avoid high-impact migrations, but are conceptually plural and may contain multiple director/co-director names (typically formatted as comma-separated values).
+* **Evidence**: [`Shared-Domain-Glossary.md:L140-141`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-wiki/Shared-Domain-Glossary.md#L140-L141)
+* **Confidence**: `[Observed]`
+
+---
+
+### 5. Data and API Contracts
+
+#### Server Action: `createThesis`
+* **Contract Endpoint**: Server Action invoked by `/theses/new`.
+* **Input Parameters (FormData)**:
+  * `title` (String, Required): Thesis title.
+  * `slug` (String, Optional): Route identifier safe path.
+  * `career` / `level` / `student` (String / Null): Academic metadata.
+  * `director` / `coDirector` / `otherAdvisors` (String / Null): Leadership.
+  * `startDate` / `endDate` (ISO Date Strings, Optional).
+  * `summary` / `reportUrl` / `website` (String / Null): Description and links.
+  * `progress` (Integer String / Null): Milestone progress.
+  * `keywords` (Comma-separated string / Null): Scientific tags.
+  * `featured` (Boolean string, `"true"`/`"false"`).
+  * `tags` (Comma-separated string / Null): Categorizations.
+  * `members` / `projects` / `publications` / `scholarships` (Array of Strings): Selected IDs to connect.
+  * `ignoreDuplicateCheck` (Boolean string, `"true"`/`"false"`).
+* **Outputs**:
+  * Success: `{ success: true }`
+  * Title Duplicate: `{ success: false, duplicate: true, error: string }`
+  * Error: `{ success: false, error: string }`
+* **Evidence**: [`theses/actions.ts:L20-121`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/theses/actions.ts#L20-L121)
+* **Confidence**: `[Observed]`
+
+#### Server Action: `updateThesis`
+* **Contract Endpoint**: Server Action invoked by `/theses/[slug]/edit`.
+* **Input Parameters**: `thesisId` (String), and `formData` (FormData matching `createThesis` schema).
+* **Outputs**:
+  * Success: `{ success: true }`
+  * Title Duplicate: `{ success: false, duplicate: true, error: string }`
+  * Error: `{ success: false, error: string }`
+* **Evidence**: [`theses/actions.ts:L123-217`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/theses/actions.ts#L123-L217)
+* **Confidence**: `[Observed]`
+
+#### Server Action: `deleteThesis`
+* **Contract Endpoint**: Server Action invoked by `DeleteThesisButton`.
+* **Input Parameters**: `thesisId` (String).
+* **Outputs**:
+  * Success: `{ success: true }`
+* **Evidence**: [`theses/actions.ts:L219-230`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/theses/actions.ts#L219-L230)
+* **Confidence**: `[Observed]`
+
+---
+
+### 6. Negative Findings
+* **No Completion progress History/Audit**: Although the system records updates to progress percentages in the main audit log, there is **no observed progress history tracking table** detailing when progress went from 20% to 30%, which user modified it, or plotting historical milestones.
+* **No Automated File Safety Scanner**: The system stores the manuscript file path as a simple `reportUrl` string URL. There is **no observed file storage manager, scanner, or validation check** verifying the validity or safety of the PDF link provided.
+
+---
+
+### 7. Open Questions
+* **Thesis Committee Members and Lab Members relations**: The thesis details page displays "Thesis Committee Advisors" as a read-only comma-separated text string. We should check if these external advisors can be formally registered as Member records or if they are permanently kept as plain text metadata.
+
+---
+
+## 📚 Module E: Scholarships Management
+
+This module covers the academic scholarships catalog, dynamic search and status/type filtering, curation forms, and relationships connecting scholarships to lab members, projects, and academic theses.
+
+---
+
+### 1. Application Overview (Module E)
+The system exposes a public directory of academic scholarships and professional fellowships financed by external scientific institutions (such as CONICET, ANPCyT, UNLP). The directory catalog supports dynamic search keywords, status filters (ongoing, completed), type dropdown filters (Doctoral, Postdoctoral, Training), and pagination. Curators (users holding [EDITOR](Shared-Domain-Glossary#role) or [ADMIN](Shared-Domain-Glossary#role) roles) can create, edit, and delete [Scholarship](Shared-Domain-Glossary#scholarship) profiles. Scholarship records track the student holder, funding agency, academic level/type, directors/co-directors, and start/end dates. Clean deletion is fully supported without referential checks blocking the deletion.
+
+---
+
+### 2. Screen Inventory
+
+#### Screen E1: Academic Scholarships Directory Page (`/scholarships`)
+* **Purpose**: Directory catalog listing all research laboratory scholarships and fellowships.
+* **Observable Interface Widgets**:
+  * **Hero Banner**: Displays high-contrast title "Academic Scholarships" and description over a styled gradient backdrop (`linear-gradient(135deg, var(--mui-palette-primary-main) 0%, var(--mui-palette-primary-dark) 100%)`) with an overlay wave SVG element. Contains the "Add Scholarship" button (visible only to [EDITOR](Shared-Domain-Glossary#role) or [ADMIN](Shared-Domain-Glossary#role) roles).
+  * **Scholarship Filters component**:
+    * **Search Keywords Input**: Textbox named `q` that filters scholarships in real-time by title, student, advisors, or funding agency.
+    * **Type Dropdown**: Select menu named `type` populating values dynamically from [System Option](Shared-Domain-Glossary#system-option) lookups under `listName = scholarshipType` (e.g. Doctoral, Postdoctoral, Training).
+    * **Status Dropdown**: Select menu named `status` filtering by Ongoing (endDate >= now or null) or Completed (endDate < now).
+    * **Limit Select Dropdown**: Menu `limit` configuring pagination size (10, 20, 30, or 100 items per page).
+    * **Loading Transition Callout**: (Visible when filtering is active) displays a pulsing text indicator.
+  * **Scholarships Cards Grid**: Renders card items containing:
+    * Type Badge Chip: Outlined metadata badge displaying the fellowship category (e.g. Doctoral).
+    * Status Badge Chip: High-contrast chip displaying "Completed" (green) or "Ongoing" (orange).
+    * Scholarship Title (links to `/scholarships/[slug]`).
+    * Timeline Details Box: Timeline years (`Timeline: startYear – endYear` or `Completed`/`Ongoing`), Student Name, Funding Agency, Director Name, and Co-Director Name.
+    * Summary Snippet: Renders up to 3 lines of the scholarship summary abstract.
+    * Keyword Badges: Badge chips displaying `#tag` (up to 4 tags are shown).
+  * **Pagination Component**: Bottom controls to navigate across pages.
+* **Flows & Navigation**:
+  * Selecting any dropdown option or typing search queries triggers URL parameter transitions via router pushes (`?q=query&type=type&status=status`), resetting page offsets.
+  * Clicking a card navigates to `/scholarships/[slug]`.
+  * Clicking "Add Scholarship" navigates to `/scholarships/new`.
+
+#### Screen E2: Scholarship Detail Page (`/scholarships/[slug]`)
+* **Purpose**: Public detail view of a scholarship, detailing its parameters, funding agency, and associated lab projects and theses.
+* **Observable Interface Widgets**:
+  * **Hero Header Banner**: Gradient banner rendering type chip, scholarship title, timeline, "Edit Scholarship" button, and "Delete Scholarship" button.
+  * **Left Column**:
+    * **Scholarship Summary Card**: Renders the full `summary` text (respecting white space formatting), or a placeholder italic text if empty.
+    * **Related Projects Card**: (Rendered only if associated projects exist) list of research [Projects](Shared-Domain-Glossary#project) supporting or funded under the scholarship.
+  * **Right Sidebar**:
+    * **Scholarship Profile Details Card**: Lists the `Student`, `Funding Institution`, `Director`, and `Co-Director`.
+    * **Involved Lab Members Card**: Renders a list displaying each associated member's photo avatar, full name (clicking navigates to `/members/[slug]`), and lab position.
+    * **Related Theses Card**: (Rendered only if associated theses exist) lists academic [Theses](Shared-Domain-Glossary#thesis) linked to this student's fellowship (clicking navigates to `/theses/[slug]`).
+    * **Keywords Card**: Lists tag cloud badges.
+* **Flows & Navigation**:
+  * Clicking "Edit Scholarship" navigates to `/scholarships/[slug]/edit`.
+  * Clicking "Delete Scholarship" triggers the Delete Confirmation Dialog.
+  * Clicking related researchers or deliverables redirects to their respective detail pages.
+
+#### Screen E3: Scholarship Form Page (`/scholarships/new` & `/scholarships/[slug]/edit`)
+* **Purpose**: Content management interface allowing authorized curators to register new or modify existing academic fellowships.
+* **Observable Interface Widgets**:
+  * **Scholarship Title TextField**: Standard text input (Required).
+  * **SEO Slug TextField**: Route URL path input (Required). Displays an "Auto-Generated" green badge chip if the slug is set to automatically track the title, or a "Reset Auto" button if the actor has overridden the slug.
+  * **Student Name & Funding Agency TextFields**: Inputs for student holder and financing organization.
+  * **Scholarship Type select**: Dropdown Select (loaded dynamically from [System Option](Shared-Domain-Glossary#system-option) lookups).
+  * **Leadership TextFields**: `Director Name` and `Co-Director Name`.
+  * **Timelines DatePickers**: `Start Date` and `End Date (Expected)`.
+  * **Summary textarea**: Multiline text editor (6 rows).
+  * **Research Topics Widget**: Tag creator managing scholarship keyword tags.
+  * **Multi-Selectors Grid**: Special list selectors:
+    * `MemberSelector`: Association checkbox grid with search filter.
+    * `ProjectSelector`: Project association checkbox grid.
+    * `ThesisSelector`: Thesis association checkbox grid.
+* **Flows & Navigation**:
+  * Typing in `Scholarship Title` auto-generates the lowercase URL-safe slug unless the user manually edits the `SEO Slug` field (marking it as overridden).
+  * Clicking "Reset Auto" deletes manual overrides and syncs the slug back to the title's input.
+  * Clicking "Cancel" returns the actor to `/scholarships/[slug]` or `/scholarships`.
+  * Submitting form performs validation checks. If a duplicate title is returned, a confirm dialog is shown asking the user whether they want to bypass validation.
+
+---
+
+### 3. Requirements-Analysis Scenarios
+
+#### Scenario E1: Add Scholarship
+* **Actor**: [EDITOR](Shared-Domain-Glossary#role) or [ADMIN](Shared-Domain-Glossary#role)
+* **Goal**: Create a new student scholarship profile in the academic directory.
+* **Preconditions**:
+  * The actor has an active authenticated session holding Curator permissions.
+  * The actor is on the `/scholarships/new` page.
+* **Trigger**: The actor inputs scholarship parameters and clicks "Create Scholarship".
+* **Main Flow**:
+  1. The actor inputs Scholarship Title `"CONICET Doctoral Scholarship in Information Systems"`.
+  2. The system automatically normalizes and sets the SEO Slug value to `"conicet-doctoral-scholarship-in-information-systems"`.
+  3. The actor inputs Student `"Laura G. Rossi"`, Funding Agency `"CONICET"`, and selects Type `"Doctoral"`.
+  4. The actor inputs Director `"Alejandro Fernandez"` and Co-Director `"Jose Delle Ville"`.
+  5. The actor selects one associated project and one academic thesis using selectors.
+  6. The actor clicks "Create Scholarship".
+  7. The system queries the database to ensure no matching scholarship title exists case-insensitively.
+  8. The system invokes the `createScholarship` Server Action, inserting the new record into the `Scholarship` database table, establishing many-to-many connections with selected member profiles and projects, writing a `CREATE` log to the [Audit Log](Shared-Domain-Glossary#audit-log) table, revalidating the `/scholarships` cache, and redirecting back to `/scholarships`.
+* **Alternative Flows**:
+  * **Bypassing Duplicate Title Interceptor**:
+    * If the title match check detects a duplicate title record, the server returns a duplicate error.
+    * The client form catches the status and displays a browser confirmation modal: `"A scholarship titled 'CONICET Doctoral Scholarship in Information Systems' already exists. Do you want to save this scholarship entry anyway?"`.
+    * The actor clicks "OK" to bypass.
+    * The client appends `"ignoreDuplicateCheck" = "true"` to the form data and resubmits.
+    * The server action receives the bypass parameter, ignores the title check, and successfully registers the scholarship.
+* **Error or Empty States**:
+  * **Missing Required Fields**: If the scholarship title is empty, the form displays the validation warning and halts the submission.
+  * **Duplicate Slug Clash**: If another scholarship already uses the slug `"conicet-doctoral-scholarship-in-information-systems"`, the action fails with the warning `"The slug 'conicet-doctoral-scholarship-in-information-systems' is already taken. Please customize it."`
+* **Postconditions**: The new scholarship profile is successfully inserted, related members and projects linked, an audit entry captured, and the directory lists the scholarship.
+* **Involved Screens**: [Scholarship Form Page (`/scholarships/new`)](#screen-e3), [Academic Scholarships Directory Page (`/scholarships`)](#screen-e1).
+* **Involved Entities**: [Scholarship (Beca)](Shared-Domain-Glossary#scholarship), [Member (Miembro)](Shared-Domain-Glossary#member), [Project (Proyecto)](Shared-Domain-Glossary#project), [Thesis (Tesis)](Shared-Domain-Glossary#thesis), [Audit Log (Log de Auditoría)](Shared-Domain-Glossary#audit-log).
+* **Evidence**: [`scholarships/actions.ts:L20-108`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/scholarships/actions.ts#L20-L108), [`scholarships/ScholarshipForm.tsx:L122-177`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/scholarships/ScholarshipForm.tsx#L122-L177).
+* **Confidence**: `[Observed]`
+
+#### Scenario E2: Associate Scholarship to Project
+* **Actor**: [EDITOR](Shared-Domain-Glossary#role) or [ADMIN](Shared-Domain-Glossary#role)
+* **Goal**: Link an existing student fellowship to an active research project funding line.
+* **Preconditions**:
+  * Both the target scholarship and project exist.
+  * The actor is on the `/scholarships/[slug]/edit` form screen.
+* **Trigger**: The actor checks the target project in the selector and clicks "Save Changes".
+* **Main Flow**:
+  1. The actor views the `ProjectSelector` checkbox grid.
+  2. The actor types project keywords in the selector search bar to filter cards.
+  3. The actor checks the checkbox on the target project card to link it.
+  4. The actor clicks "Save Changes".
+  5. The system executes the `updateScholarship` Server Action.
+  6. The server updates the record in the `Scholarship` database table, overwrites many-to-many project connections using Prisma's `set` operation, writes an `UPDATE` log to the [Audit Log](Shared-Domain-Glossary#audit-log), revalidates paths, and redirects back to `/scholarships/[slug]`.
+* **Postconditions**: The scholarship's project linkages are updated in the database and immediately display in the scholarship's detail screen.
+* **Involved Screens**: [Scholarship Form Page (`/scholarships/[slug]/edit`)](#screen-e3), [Scholarship Detail Page (`/scholarships/[slug]`)](#screen-e2).
+* **Involved Entities**: [Scholarship (Beca)](Shared-Domain-Glossary#scholarship), [Project (Proyecto)](Shared-Domain-Glossary#project), [Audit Log (Log de Auditoría)](Shared-Domain-Glossary#audit-log).
+* **Evidence**: [`scholarships/actions.ts:L148-181`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/scholarships/actions.ts#L148-L181).
+* **Confidence**: `[Observed]`
+
+---
+
+### 4. Business Rules
+
+#### Rule E1: Curator Authorization Tier
+* **Constraint**: All mutating operations (`CREATE`, `UPDATE`, `DELETE`) on scholarship profiles must be rejected immediately unless the user has an active authenticated session holding either the [EDITOR](Shared-Domain-Glossary#role) or [ADMIN](Shared-Domain-Glossary#role) role.
+* **Evidence**: [`scholarships/actions.ts:L9-18`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/scholarships/actions.ts#L9-L18)
+* **Confidence**: `[Observed]`
+
+#### Rule E2: Title Duplicate Interceptor Bypass
+* **Constraint**: Unless explicitly bypassed by sending `ignoreDuplicateCheck = true`, the system must prevent the registration of multiple scholarships with identical titles (compared case-insensitively). The client-side form captures this block and prompts the user with a browser confirmation modal to allow the bypass.
+* **Evidence**: [`scholarships/actions.ts:L31-46`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/scholarships/actions.ts#L31-L46), [`scholarships/ScholarshipForm.tsx:L147-166`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/scholarships/ScholarshipForm.tsx#L147-L166)
+* **Confidence**: `[Observed]`
+
+#### Rule E3: Dynamic Option Type Categorization
+* **Constraint**: Dropdown scholarship types are dynamically fetched from Lookups in [System Option](Shared-Domain-Glossary#system-option) under `listName = scholarshipType`. If empty, defaults to `["Doctoral", "Postdoctoral", "Training"]`.
+* **Evidence**: [`scholarships/page.tsx:L97-106`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/scholarships/page.tsx#L97-L106)
+* **Confidence**: `[Observed]`
+
+#### Rule E4: Ongoing Status Determination
+* **Constraint**: In directory lists, a scholarship's ongoing/completed status is calculated dynamically. If `endDate` is set and is prior to the current date/time, it is classified as "Completed"; otherwise, it is classified as "Ongoing".
+* **Evidence**: [`scholarships/page.tsx:L48-60`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/scholarships/page.tsx#L48-L60)
+* **Confidence**: `[Observed]`
+
+#### Rule E5: Clean Orphan Deletion (No Referential Block)
+* **Constraint**: Unlike projects and members, there is **no observed referential block** preventing the deletion of a scholarship. Deletion is executed directly without checks for associated projects or theses.
+* **Evidence**: [`scholarships/actions.ts:L193-204`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/scholarships/actions.ts#L193-L204)
+* **Confidence**: `[Observed]`
+
+#### Rule E6: Mandatory Audit Log Tracking
+* **Constraint**: Every successful scholarship creation, modification, or deletion must instantly generate an entry in the transactional [Audit Log](Shared-Domain-Glossary#audit-log) table, recording the action type, entity type `"Scholarship"`, scholarship ID, slug, and curator details.
+* **Evidence**: [`scholarships/actions.ts:L101`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/scholarships/actions.ts#L101), [`scholarships/actions.ts:L183`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/scholarships/actions.ts#L183), [`scholarships/actions.ts:L200`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/scholarships/actions.ts#L200)
+* **Confidence**: `[Observed]`
+
+#### Rule E7: Plural Directors Legacy Field
+* **Constraint**: The fields `director` and `coDirector` are named singular in the database schema to avoid high-impact migrations, but are conceptually plural and may contain multiple director/co-director names (typically formatted as comma-separated values).
+* **Evidence**: [`Shared-Domain-Glossary.md:L174-176`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-wiki/Shared-Domain-Glossary.md#L174-L176)
+* **Confidence**: `[Observed]`
+
+---
+
+### 5. Data and API Contracts
+
+#### Server Action: `createScholarship`
+* **Contract Endpoint**: Server Action invoked by `/scholarships/new`.
+* **Input Parameters (FormData)**:
+  * `title` (String, Required): Scholarship title.
+  * `slug` (String, Optional): Route identifier safe path.
+  * `type` (String / Null): Academic type.
+  * `student` (String / Null): Holder student name.
+  * `director` / `coDirector` (String / Null): Mapped supervisors.
+  * `fundingAgency` (String / Null): External financing organization.
+  * `startDate` / `endDate` (ISO Date Strings, Optional).
+  * `summary` (String / Null): Description abstract.
+  * `tags` (Comma-separated string / Null): Topic keywords.
+  * `members` / `projects` / `theses` (Array of Strings): Selected IDs to connect.
+  * `ignoreDuplicateCheck` (Boolean string, `"true"`/`"false"`).
+* **Outputs**:
+  * Success: `{ success: true }`
+  * Title Duplicate: `{ success: false, duplicate: true, error: string }`
+  * Error: `{ success: false, error: string }`
+* **Evidence**: [`scholarships/actions.ts:L20-108`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/scholarships/actions.ts#L20-L108)
+* **Confidence**: `[Observed]`
+
+#### Server Action: `updateScholarship`
+* **Contract Endpoint**: Server Action invoked by `/scholarships/[slug]/edit`.
+* **Input Parameters**: `scholarshipId` (String), and `formData` (FormData matching `createScholarship` schema).
+* **Outputs**:
+  * Success: `{ success: true }`
+  * Title Duplicate: `{ success: false, duplicate: true, error: string }`
+  * Error: `{ success: false, error: string }`
+* **Evidence**: [`scholarships/actions.ts:L110-191`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/scholarships/actions.ts#L110-L191)
+* **Confidence**: `[Observed]`
+
+#### Server Action: `deleteScholarship`
+* **Contract Endpoint**: Server Action invoked by `DeleteScholarshipButton`.
+* **Input Parameters**: `scholarshipId` (String).
+* **Outputs**:
+  * Success: `{ success: true }`
+* **Evidence**: [`scholarships/actions.ts:L193-204`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/scholarships/actions.ts#L193-L204)
+* **Confidence**: `[Observed]`
+
+---
+
+### 6. Negative Findings
+* **No Budget details**: The scholarship records track timelines, student, directors, and agency, but there is **no observed budget amount, stipend, or salary tracking field** configured (unlike research projects which have `amount`).
+* **No Automated Agency Logo Mapping**: There is **no observed agency logo mapping or configuration** rendering the funding institution's branding automatically based on agency names.
+
+---
+
+### 7. Open Questions
+* **Scholarship Duration Limits**: Standard scientific fellowships have strict statutory duration limits (e.g. 5 years for doctoral, 2 years for postdoctoral). We should check if these constraints are programmatically checked or if date entries are completely unrestricted.
+
+---
+
+## 📚 Module F: Publications & BibTeX Parsing Engine
+
+This module covers the academic research bibliography catalog, citation copying widgets, dynamic DOI content negotiation resolver, local character-by-character BibTeX parsing engine, curation forms, and relationships connecting publications to co-author members, projects, and theses.
+
+---
+
+### 1. Application Overview (Module F)
+The system exposes a public research bibliography catalog with pagination, search keywords, and associated lab members. Curators (users holding [EDITOR](Shared-Domain-Glossary#role) or [ADMIN](Shared-Domain-Glossary#role) roles) can create, edit, and delete [Publication](Shared-Domain-Glossary#publication) profiles. The module supports a dynamic DOI Content Negotiation resolver that fetches raw BibTeX directly from global servers (`doi.org`), alongside a local robust character-by-character BibTeX parser. Users can search publications by author or keywords, dynamically toggle and copy citations (in APA or IEEE formats), and download raw `.bib` files directly. Clean deletion is fully supported.
+
+---
+
+### 2. Screen Inventory
+
+#### Screen F1: Research Bibliography Catalog Page (`/publications`)
+* **Purpose**: Directory catalog listing all laboratory co-authored scientific publications.
+* **Observable Interface Widgets**:
+  * **Hero Banner**: Displays high-contrast title "Research Bibliography" and description over a styled gradient backdrop (`linear-gradient(135deg, var(--mui-palette-primary-main) 0%, var(--mui-palette-primary-dark) 100%)`) with an overlay wave SVG element. Contains the "Add Publication" button (visible only to [EDITOR](Shared-Domain-Glossary#role) or [ADMIN](Shared-Domain-Glossary#role) roles).
+  * **Publication Filters component**:
+    * **Search Keywords Input**: Textbox named `q` filtering list items in real-time by title, authors, or tag keywords.
+    * **Type Dropdown**: Select menu named `type` filtering by publication category (e.g. article, inproceedings, etc.).
+    * **Year Dropdown**: Select menu named `year` filtering by publication calendar year.
+    * **Citation Style Dropdown**: Select menu named `style` to dynamically toggle the displayed citation layout (e.g. APA, IEEE, etc.).
+    * **Limit Dropdown**: Menu `limit` configuring pagination size (10, 20, 30, or 100 items per page).
+  * **Publications Catalog List**: Renders list card items containing:
+    * Rendered HTML Citation: Dynamically styled citation HTML based on the active style (APA or IEEE) (clicking the citation or card navigates to `/publications/[slug]`).
+    * Metadata Chips: Outlined chips for Type, Ranking, and Tag keywords.
+    * PDF Button: (Visible only if open-access URL exists) links to the manuscript.
+    * BibTeX Button: (Visible only if BibTeX source code exists) triggers citation download as a `.bib` file.
+    * Copy Citation Button: Clipboard copy utility.
+  * **Pagination Component**: Bottom controls to navigate across pages.
+* **Flows & Navigation**:
+  * Selecting search keywords or filter dropdowns updates parameters in the browser URL (`?q=query&type=type&year=year&style=style`), resetting page offsets.
+  * Clicking a card navigates to `/publications/[slug]`.
+  * Clicking "Add Publication" navigates to `/publications/new`.
+
+#### Screen F2: Publication Detail Page (`/publications/[slug]`)
+* **Purpose**: Public detail view of a publication, detailing its abstract, DOI, raw BibTeX code block, and associated lab projects, theses, and co-authors.
+* **Observable Interface Widgets**:
+  * **Hero Header Banner**: Gradient banner rendering type chip, publication title, "Edit Publication" button, and "Delete Publication" button.
+  * **Left Column**:
+    * **Bibliography Reference Card**: Renders a custom style selector, copy citation utility, and HTML formatted citation text.
+    * **Publication Abstract Card**: (Rendered only if abstract exists) abstract description respecting white space formatting.
+    * **BibTeX Source Entry Card**: Formatted raw BibTeX syntax displayed in a dark code block with a Copy BibTeX source utility button.
+    * **Self-Archived Manuscript Card**: (Rendered only if PDF link is set) CTA button opening PDF link.
+  * **Right Sidebar**:
+    * **Publication Details Card**: Lists the `Publication Year`, `Type`, `DOI` link (redirects to `doi.org/<doi>` in a new tab), `Ranking / Tier` chip, and keywords badges.
+    * **Involved Lab Members Card**: Lists co-authors displaying photo avatar, full name (clicking navigates to `/members/[slug]`), and lab position.
+    * **Related Projects Card**: (Rendered only if associated projects exist) lists research [Projects](Shared-Domain-Glossary#project) that generated the paper.
+    * **Related Theses Card**: (Rendered only if associated theses exist) lists student [Theses](Shared-Domain-Glossary#thesis) supporting the research.
+* **Flows & Navigation**:
+  * Clicking "Edit Publication" navigates to `/publications/[slug]/edit`.
+  * Clicking "Delete Publication" triggers the Delete Confirmation Dialog.
+  * Clicking related researchers or deliverables redirects to their respective detail pages.
+
+#### Screen F3: Publication Form Page (`/publications/new` & `/publications/[slug]/edit`)
+* **Purpose**: Content management interface allowing authorized curators to register new or modify existing academic publications.
+* **Observable Interface Widgets**:
+  * **DOI Import Box**: Input textfield for DOIs and a `"Resolve DOI"` button.
+  * **BibTeX Import Box**: Multiline textarea for raw BibTeX citations and a `"Parse BibTeX"` button.
+  * **Publication Title TextField**: Standard text input (Required).
+  * **Authors Textfield**: Plaintext authors string (Required).
+  * **Year input & Type Select**: Standard integer and category Select (Required).
+  * **Featured Publication Switcher**: Highlights the paper in portal dashboard feeds.
+  * **Resource & Administrative TextFields**: `DOI`, `Ranking`, `Self-Archiving URL`, and `Citation Key`.
+  * **Abstract textarea**: Multiline description text.
+  * **Research Topics Widget**: Tag creator managing keywords.
+  * **Multi-Selectors Grid**: Special list selectors:
+    * `MemberSelector`: Co-author association checkbox grid.
+    * `ProjectSelector`: Project association checkbox grid.
+    * `ThesisSelector`: Thesis association checkbox grid.
+* **Flows & Navigation**:
+  * Authorized curators can paste raw BibTeX or input a DOI and click resolve/parse. The system automatically populates the form fields based on the parsed tags.
+  * Clicking "Cancel" returns the actor to `/publications/[slug]` or `/publications`.
+  * Submitting the form checks for duplicate titles. If duplicate is returned, triggers confirmation warning to bypass validation.
+
+---
+
+### 3. Requirements-Analysis Scenarios
+
+#### Scenario F1: Import BibTeX Publication
+* **Actor**: [EDITOR](Shared-Domain-Glossary#role) or [ADMIN](Shared-Domain-Glossary#role)
+* **Goal**: Register a new publication in the bibliography by pasting a raw BibTeX citation entry.
+* **Preconditions**:
+  * The actor has an active authenticated session holding Curator permissions.
+  * The actor is on the `/publications/new` page.
+* **Trigger**: The actor pastes a BibTeX text block and clicks "Parse BibTeX".
+* **Main Flow**:
+  1. The actor pastes:
+     ```bibtex
+     @article{rossi2026hci,
+       title={Human-Computer Interaction in the Wild},
+       author={Rossi, Maria G. and Fernandez, Alejandro},
+       year={2026},
+       journal={ACM Transactions on Computer-Human Interaction},
+       url={https://sedici.unlp.edu.ar/handle/...}
+     }
+     ```
+  2. The actor clicks "Parse BibTeX".
+  3. The system invokes the local character-by-character `parseBibtex` parser.
+  4. The parser extracts citation key `"rossi2026hci"`, type `"article"`, title `"Human-Computer Interaction in the Wild"`, authors `"Rossi, Maria G. and Fernandez, Alejandro"`, year `2026`, open-access URL, and other metadata.
+  5. The form fields are automatically populated with the parsed values.
+  6. The actor selects two co-authors in the member selector.
+  7. The actor clicks "Create Publication".
+  8. The system queries the database to ensure no matching publication title exists case-insensitively.
+  9. The system invokes the `createPublication` Server Action, slugifying the citation key, inserting the new record into the `Publication` database table, establishes connections, writing a `CREATE` log to the [Audit Log](Shared-Domain-Glossary#audit-log) table, revalidating caches, and redirecting back to `/publications`.
+* **Alternative Flows**:
+  * **DOI Content Negotiation Resolution**:
+    * The actor inputs DOI `"10.1007/s11219-026-9654-2"` in the DOI import box and clicks `"Resolve DOI"`.
+    * The server action issues a secure fetch request to `https://doi.org/10.1007/s11219-026-9654-2` requesting header `Accept: application/x-bibtex`.
+    * The DOI server returns a validated BibTeX text.
+    * The server invokes `parseBibtex` and returns the populated data, filling the form automatically.
+  * **Bypassing Duplicate Title Interceptor**:
+    * If the title match check detects a duplicate title record, the server returns a duplicate error.
+    * The client form catches the status and displays a browser confirmation modal: `"A publication titled 'Human-Computer Interaction in the Wild' already exists. Do you want to save this publication entry anyway?"`.
+    * The actor clicks "OK" to bypass.
+    * The client appends `"ignoreDuplicateCheck" = "true"` to the form data and resubmits.
+    * The server action receives the bypass parameter, ignores the title check, and successfully registers the publication.
+* **Error or Empty States**:
+  * **Malformed BibTeX format**: If the pasted string is invalid, the parser returns `"Invalid BibTeX format: Could not find @type{citation_key,"` and halts form filling.
+* **Postconditions**: The new publication profile is successfully inserted, related members linked, an audit entry captured, and the directory lists the publication.
+* **Involved Screens**: [Publication Form Page (`/publications/new`)](#screen-f3), [Research Bibliography Catalog Page (`/publications`)](#screen-f1).
+* **Involved Entities**: [Publication (Publicación)](Shared-Domain-Glossary#publication), [Member (Miembro)](Shared-Domain-Glossary#member), [Audit Log (Log de Auditoría)](Shared-Domain-Glossary#audit-log).
+* **Evidence**: [`publications/actions.ts:L32-162`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/publications/actions.ts#L32-L162), [`publications/actions.ts:L167-209`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/publications/actions.ts#L167-L209), [`publications/actions.ts:L238-340`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/publications/actions.ts#L238-L340).
+* **Confidence**: `[Observed]`
+
+#### Scenario F2: Search Publications by Author
+* **Actor**: [User](Shared-Domain-Glossary#user) (Visitor)
+* **Goal**: Find research papers co-authored by a specific scientist.
+* **Preconditions**:
+  * The actor is on the `/publications` catalog page.
+* **Trigger**: The actor inputs a search keyword and clicks Filter.
+* **Main Flow**:
+  1. The actor inputs `"Rossi"` in the keyword search bar.
+  2. The actor clicks "Filter".
+  3. The system reloads the page with URL parameters `?q=Rossi`.
+  4. The server queries all publications.
+  5. The server filters results in-memory by verifying case-insensitive matches in `title`, `authors`, or `tags`.
+  6. The client displays the matched publications.
+* **Postconditions**: Only Rossi's papers are listed.
+* **Involved Screens**: [Research Bibliography Catalog Page (`/publications`)](#screen-f1).
+* **Involved Entities**: [Publication (Publicación)](Shared-Domain-Glossary#publication).
+* **Evidence**: [`publications/page.tsx:L63-74`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/publications/page.tsx#L63-L74).
+* **Confidence**: `[Observed]`
+
+#### Scenario F3: Toggle Featured Publication
+* **Actor**: [EDITOR](Shared-Domain-Glossary#role) or [ADMIN](Shared-Domain-Glossary#role)
+* **Goal**: Mark a paper as featured.
+* **Preconditions**:
+  * The target publication exists.
+  * The actor is on the `/publications/[slug]/edit` form screen.
+* **Trigger**: The actor checks the "Featured Publication" switch and submits the form.
+* **Main Flow**:
+  1. The actor checks the "Featured Publication" checkbox.
+  2. The actor clicks "Save Changes".
+  3. The system executes the `updatePublication` Server Action setting the database field `featured = true`.
+  4. The system logs an `UPDATE` action to the [Audit Log](Shared-Domain-Glossary#audit-log), revalidates paths, and redirects back to `/publications/[slug]`.
+* **Postconditions**: The publication's featured flag is updated to `true` in the database, qualifying it for high-visibility home feeds.
+* **Involved Screens**: [Publication Form Page (`/publications/[slug]/edit`)](#screen-f3), [Publication Detail Page (`/publications/[slug]`)](#screen-f2).
+* **Involved Entities**: [Publication (Publicación)](Shared-Domain-Glossary#publication), [Audit Log (Log de Auditoría)](Shared-Domain-Glossary#audit-log).
+* **Evidence**: [`publications/actions.ts:L325`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/publications/actions.ts#L325), [`publications/actions.ts:L432`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/publications/actions.ts#L432).
+* **Confidence**: `[Observed]`
+
+---
+
+### 4. Business Rules
+
+#### Rule F1: Curator Authorization Tier
+* **Constraint**: All mutating operations (`CREATE`, `UPDATE`, `DELETE`) on publication profiles must be rejected immediately unless the user has an active authenticated session holding either the [EDITOR](Shared-Domain-Glossary#role) or [ADMIN](Shared-Domain-Glossary#role) role.
+* **Evidence**: [`publications/actions.ts:L214-222`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/publications/actions.ts#L214-L222)
+* **Confidence**: `[Observed]`
+
+#### Rule F2: Character-by-Character BibTeX Parsing
+* **Constraint**: The BibTeX parsing engine is fully local and character-by-character robust, parsing entry types, citation keys, brace-enclosed values (handling nesting brace counts), quote-enclosed values (handling escape double quotes), and unquoted values.
+* **Evidence**: [`publications/actions.ts:L32-162`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/publications/actions.ts#L32-L162)
+* **Confidence**: `[Observed]`
+
+#### Rule F3: Title Duplicate Interceptor Bypass
+* **Constraint**: Unless explicitly bypassed by sending `ignoreDuplicateCheck = true`, the system must prevent the registration of multiple publications with identical titles (compared case-insensitively). The client-side form captures this block and prompts the user with a browser confirmation modal to allow the bypass.
+* **Evidence**: [`publications/actions.ts:L268-281`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/publications/actions.ts#L268-L281), [`publications/actions.ts:L374-389`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/publications/actions.ts#L374-L389)
+* **Confidence**: `[Observed]`
+
+#### Rule F4: BibTeX JSON Standardization
+* **Constraint**: The raw parsed tags and citation keys are permanently saved in a structured JSON database column named `bibtexData` (containing fields: `citationKey`, `entryType`, `entryTags` object).
+* **Evidence**: [`publications/actions.ts:L295-312`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/publications/actions.ts#L295-L312)
+* **Confidence**: `[Observed]`
+
+#### Rule F5: Clean Orphan Deletion (No Referential Block)
+* **Constraint**: Unlike projects and members, there is **no observed referential block** preventing the deletion of a publication. Deletion is executed directly without checks for associated projects or theses.
+* **Evidence**: [`publications/actions.ts:L455-470`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/publications/actions.ts#L455-L470)
+* **Confidence**: `[Observed]`
+
+#### Rule F6: Mandatory Audit Log Tracking
+* **Constraint**: Every successful publication creation, modification, or deletion must instantly generate an entry in the transactional [Audit Log](Shared-Domain-Glossary#audit-log) table, recording the action type, entity type `"Publication"`, publication ID, slug, and curator details.
+* **Evidence**: [`publications/actions.ts:L333`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/publications/actions.ts#L333), [`publications/actions.ts:L445`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/publications/actions.ts#L445), [`publications/actions.ts:L463`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/publications/actions.ts#L463)
+* **Confidence**: `[Observed]`
+
+---
+
+### 5. Data and API Contracts
+
+#### Server Action: `createPublication`
+* **Contract Endpoint**: Server Action invoked by `/publications/new`.
+* **Input Parameters (Object)**:
+  * `title` (String, Required): Publication title.
+  * `authors` (String, Required): Plaintext authors string.
+  * `year` (Number, Required): Publication year.
+  * `type` (String, Required): Category type.
+  * `ranking` / `selfArchivingUrl` / `doi` / `abstract` (String, Optional).
+  * `tags` (Array of Strings, Optional): Topic keywords.
+  * `members` / `projects` / `theses` (Array of Strings, Optional): Links.
+  * `citationKey` (String, Optional).
+  * `customEntryTags` (Record Object, Optional).
+  * `featured` (Boolean, Optional).
+  * `ignoreDuplicateCheck` (Boolean, Optional).
+* **Outputs**:
+  * Success: `{ success: true, slug: string }`
+  * Title Duplicate: `{ success: false, duplicate: true, error: string }`
+  * Error: `{ success: false, error: string }`
+* **Evidence**: [`publications/actions.ts:L238-340`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/publications/actions.ts#L238-L340)
+* **Confidence**: `[Observed]`
+
+#### Server Action: `updatePublication`
+* **Contract Endpoint**: Server Action invoked by `/publications/[slug]/edit`.
+* **Input Parameters**: `slug` (String), and `data` (Object matching `createPublication` schema).
+* **Outputs**:
+  * Success: `{ success: true, slug: string }`
+  * Title Duplicate: `{ success: false, duplicate: true, error: string }`
+  * Error: `{ success: false, error: string }`
+* **Evidence**: [`publications/actions.ts:L342-453`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/publications/actions.ts#L342-L453)
+* **Confidence**: `[Observed]`
+
+#### Server Action: `deletePublication`
+* **Contract Endpoint**: Server Action invoked by `DeletePublicationButton`.
+* **Input Parameters**: `id` (String).
+* **Outputs**:
+  * Success: `{ success: true }`
+  * Error: `{ success: false, error: string }`
+* **Evidence**: [`publications/actions.ts:L455-470`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/publications/actions.ts#L455-L470)
+* **Confidence**: `[Observed]`
+
+---
+
+### 6. Negative Findings
+* **No BibTeX Bulk Files Imports**: Although the form lets curators parse a single BibTeX citation block, there is **no observed bulk upload BibTeX file import** processing multiple citations synchronously.
+* **No Automated Citation Verification**: The system relies on the parsed tags and formatting rules to render APA or IEEE references. There is **no observed third-party API verification** (e.g. CrossRef lookups) validating whether authors or journals match official registrations.
+
+---
+
+### 7. Open Questions
+* **DOI Network Caching**: DOI Content Negotiation is performed dynamically via fetch requests. We should check if the server applies any local database or memory caching on successful DOI lookups to prevent network rate limits.
+
+---
+---
+
+## 📚 Module G: Custom Report Builder & Layout Engine
+
+This module covers the dynamic, highly custom academic research report builder. It enables authenticated portal researchers to design, configure, arrange, preview, print, or download tailored summaries of scientific laboratory achievements.
+
+---
+
+### 1. Application Overview (Module G)
+Adhering to Domain-Driven Design (DDD) principles, the reporting domain is represented by the [Report](Shared-Domain-Glossary#report) Core Domain entity. It is decoupled from IAM authentication contexts and infrastructure details. Templated [Report](Shared-Domain-Glossary#report) configurations are persisted in the database as a plain JSON array of blocks (`blocks` field). This array tracks custom sorting, filtering parameters, and optional summary outputs. 
+
+Through the Report Builder, active users can dynamically add dynamic elements (Publications, Projects, Scholarships, Theses blocks) alongside free-form Markdown text blocks. These dynamic blocks execute server-side query actions (`queryPublications`, `queryProjects`, etc.) filtering catalog records by timeline range, specific [Member](Shared-Domain-Glossary#member) relations, or document classifications. The interface integrates a live preview canvas matching standard A4 dimensions. This preview re-compiles in real-time as users modify filters. Finished documents can be distraction-free reviewed, exported as clean Markdown text files (`.md`), or natively printed/downloaded to PDF.
+
+---
+
+### 2. Screen Inventory
+
+#### Screen G1: Saved Reports Dashboard Page (`/reports/builder` - List Mode)
+* **Purpose**: Directory of all custom scientific report templates designed and saved by the active researcher.
+* **Observable Interface Widgets**:
+  * **Dashboard Header**: Displays title "Saved Configs" and the `"Create New Report"` CTA button.
+  * **Loader Spinner**: Displays during template fetches.
+  * **Saved Reports Grid**: Displays cards representing saved [Report](Shared-Domain-Glossary#report) records. Each card displays:
+    * Report Title: Renders the [Report](Shared-Domain-Glossary#report) title (clicking it opens Screen G3).
+    * Metadata Details: Displays `Created` date, `Modified` date, and total `Blocks` count.
+    * Action Buttons: `"View"` (navigates to Screen G3), `"Edit"` (navigates to Screen G2), and `"Delete"` (triggers deletion).
+  * **No Reports Card**: (Visible only if no templates exist) outlines helper guidance with a `"Compose Report"` button.
+* **Flows & Navigation**:
+  * Clicking `"Create New Report"` or `"Compose Report"` bootstraps a default template structure and navigates to Screen G2.
+  * Clicking `"View"` or a report card's title redirects the user to Screen G3.
+  * Clicking `"Edit"` loads the layout configuration and redirects the user to Screen G2.
+  * Clicking `"Delete"` triggers the delete confirmation alert, calling `deleteReport`.
+
+#### Screen G2: Report Builder Editor Page (`/reports/builder` - Editor Mode)
+* **Purpose**: The interactive workspace where curators compose, configure, rearrange, and save custom multi-block summaries.
+* **Observable Interface Widgets**:
+  * **Title Input & Actions Panel**:
+    * Report Title TextField: Input box to rename the template.
+    * Navigation & Storage Buttons: `"Back to List"` button, `"Save Report"` button, and `"View Full Screen"` button (visible only if report was saved).
+  * **Element Palette Card**: Renders buttons to append new blocks: `"Markdown Block"`, `"Publications Block"`, `"Projects Block"`, `"Scholarships Block"`, and `"Thesis Block"`.
+  * **Blocks Configuration Panel**: A stacked list of active blocks. Each block card renders:
+    * Block Header: Displays index number, type badge (e.g. `markdown`, `publications`), `"Up"`/`"Down"` reordering buttons, and a `"Delete"` button.
+    * Markdown Textarea: (Markdown type only) Multiline text input styled with monospace font for rich description entries.
+    * Publications Config Fields: (Publications type only) `"Citation format"` dropdown (APA, Vancouver, Harvard), `"Start Year"` and `"End Year"` textfields, and a chip selector group of all distinct `publicationTypes`.
+    * Deliverables Config Fields: (Projects, Scholarships, Theses types) Timeline range inputs (from/to) and level/type chip groups (e.g. `thesisLevels` or `scholarshipTypes`).
+    * Member Filter Chip Group: (Active in all dynamic blocks) Checklist of all laboratory [Member](Shared-Domain-Glossary#member) records. Selecting members restricts block records.
+    * Sort Controls: (All dynamic blocks) `"Sort By"` dropdown (Timeline/Year, Title) and `"Direction"` dropdown (Ascending, Descending).
+    * Toggle Checkbox: `"Show Summary Text (if available)"`.
+    * Items Counter: Chip displaying the number of database records matching the active filters.
+  * **Live Preview Sidebar / Right Column**: A sticky card container designed as a standard A4 card layout. It renders a clean page layout of the compiled report (markdown parsed text, formatted bibliography citations, concatenated project timelines, and summary details), updating automatically when filters change. Contains a loading screen overlay during compilations.
+* **Flows & Navigation**:
+  * Clicking any palette item appends a new block to the stack and schedules a compile.
+  * Clicking block `"Up"` or `"Down"` reorders blocks in the array, dynamically re-rendering the editor list and A4 preview.
+  * Modifying any filter, sort, or member selection triggers immediate server action querying, updating the block's items counter and the live A4 preview.
+  * Clicking `"Save Report"` initiates title checks. If a naming conflict is found, triggers an interactive choice modal.
+
+#### Screen G3: Distraction-Free Report View Page (`/reports/builder` - View Mode)
+* **Purpose**: Clean document preview sheet optimized for distraction-free reading, markdown compiling, and printing.
+* **Observable Interface Widgets**:
+  * **Reader Control Card**: Gradient banner showing the report title, `"Back to List"` button, `"Edit Config"` button, `"Export Markdown"` button, and `"Print to PDF"` button.
+  * **Centered A4 Sheet Canvas**: Renders the complete, high-fidelity compilation of report blocks inside an A4 container, displaying clean citation text, rich-text markdown layouts, and project/thesis summaries.
+* **Flows & Navigation**:
+  * Clicking `"Back to List"` returns the researcher to Screen G1.
+  * Clicking `"Edit Config"` redirects the researcher back to Screen G2.
+  * Clicking `"Export Markdown"` compiles the blocks array into a formatted Markdown string (`.md`) and downloads it.
+  * Clicking `"Print to PDF"` triggers the browser's native print screen (`window.print()`), applying print stylesheets to hide headers and menus.
+
+---
+
+### 3. Requirements-Analysis Scenarios
+
+#### Scenario G1: Assemble Custom Report
+* **Actor**: [User](Shared-Domain-Glossary#user) (Authenticated researcher)
+* **Goal**: Build and save a custom laboratory activity report including text headers and filtered publications.
+* **Preconditions**:
+  * The researcher has an active authenticated session.
+  * The researcher is on Screen G1.
+* **Trigger**: The researcher clicks `"Create New Report"`.
+* **Main Flow**:
+  1. The system loads Screen G2 displaying a default title "New Research Report" and a bootstrap Markdown welcome block.
+  2. The researcher changes the title to `"Lab Annual Report 2026"`.
+  3. The researcher clicks `"Publications Block"` in the palette card. A new publications block card is appended at index 2.
+  4. The researcher enters `"2025"` in the Start Year and `"2026"` in the End Year input boxes.
+  5. The researcher selects co-authors from the member filter chip list. The system invokes `queryPublications` Server Action, updating the block's preview list.
+  6. The researcher selects `"APA Style Guide"` from the citation format selector. The live A4 preview re-renders, displaying co-authors' publications formatted in APA.
+  7. The researcher clicks `"Save Report"`.
+  8. The system invokes `saveReport` Server Action. The server verifies there is no existing report named "Lab Annual Report 2026" owned by the researcher, inserts the new record, and returns a success status.
+  9. The system redirects the researcher to the dashboard (Screen G1) showing the new report card.
+* **Alternative Flows**:
+  * **Bypassing Title Collisions via Overwrite**:
+    * If the database contains an existing report titled "Lab Annual Report 2026" for this user, the server returns `duplicate: true` with the conflicting ID.
+    * The client interface catches this state and displays a confirmation dialog: `"A report titled 'Lab Annual Report 2026' already exists. Click OK to OVERWRITE the existing report, or click CANCEL to save it as a new separate copy."`
+    * The researcher clicks `"OK"`.
+    * The system invokes `saveReport` appending `ignoreDuplicateCheck: true` and the conflicting ID.
+    * The server updates the existing report, revalidates caches, and saves the changes.
+  * **Bypassing Title Collisions via Renamed Copy**:
+    * If the researcher clicks `"Cancel"` in the confirmation dialog, the client automatically renames the title to `"Lab Annual Report 2026 (Copy)"`.
+    * The system resubmits the request as a new record with `ignoreDuplicateCheck: true`.
+    * The server creates a separate report, preserves the old template, and redirects to Screen G1.
+* **Postconditions**: The custom template is transactionally saved to the database and is visible on the dashboard.
+* **Involved Screens**: [Saved Reports Dashboard Page (`/reports/builder`)](#screen-g1), [Report Builder Editor Page (`/reports/builder`)](#screen-g2).
+* **Involved Entities**: [Report (Reporte)](Shared-Domain-Glossary#report), [User (Usuario)](Shared-Domain-Glossary#user).
+* **Evidence**: [`reports/actions.ts:L401-465`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/reports/actions.ts#L401-L465), [`reports/builder/ReportBuilderClient.tsx:L100-173`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/reports/builder/ReportBuilderClient.tsx#L100-L173), [`reports/builder/ReportBuilderClient.tsx:L333-399`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/reports/builder/ReportBuilderClient.tsx#L333-L399).
+* **Confidence**: `[Observed]`
+
+#### Scenario G2: Apply Dynamic Filter to Block
+* **Actor**: [User](Shared-Domain-Glossary#user) (Authenticated researcher)
+* **Goal**: Restrict a projects block within a report to a specific co-author and year range.
+* **Preconditions**:
+  * Screen G2 is loaded with a report containing a projects block.
+* **Trigger**: The researcher clicks a member filter chip or edits dates.
+* **Main Flow**:
+  1. The researcher selects member chip `"Rossi, Maria"`.
+  2. The system appends the member ID to the block's `filters.memberIds` array.
+  3. The editor detects the state update and invokes the `queryProjects` Server Action passing `{ memberIds: ["rossi-id"], startYear: undefined, endYear: undefined }`.
+  4. The server queries projects that list "Rossi, Maria" in their associated members.
+  5. The server returns the matching records.
+  6. The editor updates the block's compiled items array and increments the items counter badge.
+  7. The live A4 preview card on the right column re-compiles and displays Rossi's projects.
+* **Postconditions**: The block's records and preview are dynamically refreshed.
+* **Involved Screens**: [Report Builder Editor Page (`/reports/builder`)](#screen-g2).
+* **Involved Entities**: [Report (Reporte)](Shared-Domain-Glossary#report), [Project (Proyecto)](Shared-Domain-Glossary#project), [Member (Miembro)](Shared-Domain-Glossary#member).
+* **Evidence**: [`reports/actions.ts:L249-292`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/reports/actions.ts#L249-L292), [`reports/builder/ReportBuilderClient.tsx:L459-478`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/reports/builder/ReportBuilderClient.tsx#L459-L478), [`reports/builder/ReportBuilderClient.tsx:L719-745`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/reports/builder/ReportBuilderClient.tsx#L719-L745).
+* **Confidence**: `[Observed]`
+
+---
+
+### 4. Business Rules
+
+#### Rule G1: Active User Security Check
+* **Constraint**: All server actions for querying databases, loading metadata, or mutating templates must reject requests immediately unless the user has an active authenticated session and their user account is activated (`active === true`).
+* **Evidence**: [`reports/actions.ts:L6-11`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/reports/actions.ts#L6-L11), [`reports/actions.ts:L20-21`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/reports/actions.ts#L20-L21)
+* **Confidence**: `[Observed]`
+
+#### Rule G2: Owner Privilege Enforcer
+* **Constraint**: Custom reports are private assets. All database template operations (saving, loading details, deleting) must verify ownership. If the template's `userId` does not match the active session user's ID, the server must throw an explicit unauthorized error: `"Unauthorized. You do not own this report."`
+* **Evidence**: [`reports/actions.ts:L441-443`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/reports/actions.ts#L441-L443), [`reports/actions.ts:L506-508`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/reports/actions.ts#L506-L508), [`reports/actions.ts:L530-532`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/reports/actions.ts#L530-L532)
+* **Confidence**: `[Observed]`
+
+#### Rule G3: Prevent Title Collision Case-Insensitively
+* **Constraint**: A researcher cannot save multiple reports with identical titles (case-insensitive). When creating or editing a report, unless the `ignoreDuplicateCheck` flag is explicitly set to `true`, the server must query the `Report` table and return a duplication flag if a collision is found.
+* **Evidence**: [`reports/actions.ts:L414-430`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/reports/actions.ts#L414-L430)
+* **Confidence**: `[Observed]`
+
+#### Rule G4: Complex Timeframe Overlap Queries
+* **Constraint**: When filtering projects, theses, or scholarships by year range, the system must perform active timeline calculations. Start/End years are matched using date boundaries: `startYear` matches records where `endDate` is `null` or is greater than or equal to January 1st of that year; `endYear` matches records where `startDate` is `null` or is less than or equal to December 31st of that year.
+* **Evidence**: [`reports/actions.ts:L220-244`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/reports/actions.ts#L220-L244)
+* **Confidence**: `[Observed]`
+
+#### Rule G5: Plain JSON Layout Persistence
+* **Constraint**: The Report Builder saves block configurations in a structured JSON database column named `blocks`. The JSON array contains block objects, preserving: `id`, `type`, `content` (for Markdown), `filters` (containing `memberIds` array, `types` array, `startYear`, `endYear`, `style` layout, and `showSummary` boolean), and `sort` parameters. Compiled records or preview items are excluded from database persistence.
+* **Evidence**: [`reports/actions.ts:L446-452`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/reports/actions.ts#L446-L452), [`reports/builder/ReportBuilderClient.tsx:L107-113`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/reports/builder/ReportBuilderClient.tsx#L107-L113)
+* **Confidence**: `[Observed]`
+
+---
+
+### 5. Data and API Contracts
+
+#### Server Action: `getReportInitData`
+* **Contract Endpoint**: Server Action fetching list categories.
+* **Input Parameters**: None.
+* **Outputs**:
+  * Success:
+    ```typescript
+    {
+      members: { id: string; firstName: string; lastName: string; slug: string }[];
+      publicationYears: number[];
+      publicationTypes: string[];
+      scholarshipTypes: string[];
+      thesisLevels: string[];
+    }
+    ```
+* **Evidence**: [`reports/actions.ts:L20-102`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/reports/actions.ts#L20-L102)
+* **Confidence**: `[Observed]`
+
+#### Server Action: `saveReport`
+* **Contract Endpoint**: Server Action to persist custom reports.
+* **Input Parameters**:
+  * `id` (String, Optional): Existing report ID.
+  * `title` (String, Required): Name of report.
+  * `blocks` (Array of Block objects, Required): JSON layouts.
+  * `ignoreDuplicateCheck` (Boolean, Optional).
+* **Outputs**:
+  * Success: `{ duplicate: false, report: Report }`
+  * Collision: `{ duplicate: true, existingId: string, message: string }`
+  * Error: Throws Error.
+* **Evidence**: [`reports/actions.ts:L401-465`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/reports/actions.ts#L401-L465)
+* **Confidence**: `[Observed]`
+
+#### Server Action: `deleteReport`
+* **Contract Endpoint**: Server Action to delete a report.
+* **Input Parameters**: `id` (String, Required).
+* **Outputs**: `{ success: true }`
+* **Evidence**: [`reports/actions.ts:L516-539`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/reports/actions.ts#L516-L539)
+* **Confidence**: `[Observed]`
+
+---
+
+### 6. Negative Findings
+* **No PDF Processing Engine**: Although the interface has a "Print to PDF" button, the application **does not implement a server-side PDF renderer** (such as Puppeteer or PDFKit). It relies entirely on the browser's native print engine (`window.print()`).
+* **No Public Report Sharing**: Reports are strictly private and bound to the creator's user account. There is **no observed public sharing link** or guest reader access for compiled templates.
+
+---
+
+### 7. Open Questions
+* **Dynamic Report Export Formats**: While Markdown and print are available, we should clarify if future reporting expansions will require native Excel (`.xlsx`) or Word (`.docx`) file compilation.
+
+---
+---
+
+## 📚 Module H: Administration & System Options Editor
+
+This module covers the administrator portal controls, managing pending user account approvals, customizing standard form lists, modifying global laboratory metadata, and auditing system modifications.
+
+---
+
+### 1. Application Overview (Module H)
+To enforce separation of concerns under Domain-Driven Design (DDD), administrative tools are grouped under generic supporting subdomains: Identity & Access Management ([User](Shared-Domain-Glossary#user), [Role](Shared-Domain-Glossary#role)), dropdown configurations ([System Option](Shared-Domain-Glossary#system-option)), visual logs ([Audit Log](Shared-Domain-Glossary#audit-log)), and configurations ([System Setting](Shared-Domain-Glossary#system-setting)). These security and infrastructure concerns are isolated from the Core Domain, explaining why the read-only Copilot runs on member data without referencing users or logs.
+
+Access is restricted; only active users holding [ADMIN](Shared-Domain-Glossary#role) roles can access administrative pages. Under User Management, administrators review pending registrations, activate accounts, adjust role permissions, link accounts to physical [Member](Shared-Domain-Glossary#member) records, and broadcast email notifications. The System Options editor provides tools to modify system-wide lookup lists. It implements safe option deletion through atomic transactions that reassign or clear active database relations. The Configuration panel allows administrators to edit welcome page messages, logos, and security rules, and records updates in the [Audit Log](Shared-Domain-Glossary#audit-log) visual feed.
+
+---
+
+### 2. Screen Inventory
+
+#### Screen H1: User Accounts Panel Page (`/admin/users`)
+* **Purpose**: Management dashboard to review registered accounts, activate users, assign authorization tiers, and link users to [Member](Shared-Domain-Glossary#member) records.
+* **Observable Interface Widgets**:
+  * **Header Area**: Displays title "User Accounts Control Panel" and the `"Send Broadcast Email"` CTA button.
+  * **Users Table**: Grid displaying registered users, showing:
+    * User Details: Name, email, registration date, and linked physical [Member](Shared-Domain-Glossary#member) profile.
+    * Active Status Switch: Toggles user access status.
+    * Role Dropdown: Dropdown selector mapping permissions: `USER`, `EDITOR`, `ADMIN`.
+    * Member Assignment Dropdown: Select menu listing all unassigned [Member](Shared-Domain-Glossary#member) profiles, with an `"Assign Member"` save control.
+    * Action Buttons: `"Delete User"` button (disabled for the active administrator) and `"Email User"` icon button.
+  * **Broadcast Email Dialog**: Pop-up window containing form fields:
+    * Recipient Type Select: `"Individual (Active User)"` or `"All Active Users"`.
+    * Subject and Message: Text inputs for email body.
+    * Send Button: Triggers mail actions.
+* **Flows & Navigation**:
+  * Toggling the active status switch invokes `toggleUserActivationAction` and reloads the table.
+  * Changing a value in the role selector invokes `updateUserRoleAction`.
+  * Selecting a member and clicking save links the account via `updateUserMemberAction`.
+  * Clicking the Delete button triggers a confirmation dialog, calling `deleteUserAction`.
+
+#### Screen H2: Options Lists Editor Dashboard Page (`/admin/lists`)
+* **Purpose**: Content customization panel to edit standard options dropdown values.
+* **Observable Interface Widgets**:
+  * **Options List Selector**: Dropdown to select a target configuration list (`positionAtLab`, `positionAtUnlp`, `positionAtCIC`, `positionAtCONICET`, `thesisLevel`, `scholarshipType`).
+  * **Add Option Box**: Textbox to type a new value and `"Create Option"` button.
+  * **Configured Options Grid**: Table of current values showing:
+    * Option Value Label.
+    * Usages Counter: Number of database entities currently referencing this option.
+    * Action Button: `"Delete Option"`.
+  * **Safe Reassignment Delete Dialog**: (Appears only if deleting an option with usages > 0) Prompts the administrator: `"This option is currently used by X records. Please select a replacement option to reassign these records, or leave empty to set them to N/A."` Contains a replacement dropdown selector and a `"Confirm Deletion"` button.
+* **Flows & Navigation**:
+  * Typing a value and clicking `"Create Option"` calls `createOption`, validating compound uniqueness.
+  * Clicking `"Delete Option"` calls `checkOptionUsage` first. If usage is 0, the system deletes it. If usage is greater than 0, the reassignment dialog appears. The admin selects a replacement value and clicks Confirm, invoking `deleteOptionSafe`.
+
+#### Screen H3: Global System Settings Panel Page (`/admin/config`)
+* **Purpose**: Settings form to edit homepage text, logos, and global security rules.
+* **Observable Interface Widgets**:
+  * **Global Settings Form**: Renders text inputs for:
+    * `"Welcome Title"` and `"Welcome Subtitle"`.
+    * `"Logo URL"`.
+    * `"Lab Name"` and `"Lab URL"`.
+  * **Access Policy Switch**: Toggle switch labeled `"Require Administrator Activation for New Users"`.
+  * **Form Submissions**: `"Save Configuration"` button.
+* **Flows & Navigation**:
+  * Clicking `"Save Configuration"` calls `saveSystemSettings`, executing upserts, writing a trace to the [Audit Log](Shared-Domain-Glossary#audit-log), and revalidating home paths (`/`).
+
+#### Screen H4: Administrative Audit Logs Feed Page (`/admin/audit`)
+* **Purpose**: Administrative dashboard visualizing transactional audit trails of system changes.
+* **Observable Interface Widgets**:
+  * **Audit Dashboard Header**: Displays title "System Auditing Logs".
+  * **Metric Statistics Cards**: Grids displaying aggregate operation metrics: `"Total Operations"`, `"Creations"`, `"Edits / Updates"`, and `"Deletions"`.
+  * **Interactive Filter Card**:
+    * Search Textfield: Filters logs by user email, entity slug, or change details.
+    * Action Dropdown: Filters logs by CRUD type (`CREATE`, `UPDATE`, `DELETE`).
+    * Model Dropdown: Filters logs by entity type (`Member`, `Project`, `Thesis`, `Scholarship`, `Publication`).
+    * Pagination Size Dropdown: Limits results (10, 20, 30, 100 per page).
+    * Control Buttons: `"Apply Filters"` and `"Clear Filters"`.
+  * **Audit Log Table**: Lists historical entries, showing:
+    * Date & Time: Precise creation timestamp.
+    * User Profile: Action author's email and user ID.
+    * Action Badge: High-contrast action badges (Green for CREATE, Blue for UPDATE, Red for DELETE).
+    * Model Chip: Chip indicating the affected entity type.
+    * Change Details: Text description of modified fields.
+  * **Pagination Controls**: Table footer navigation controls.
+* **Flows & Navigation**:
+  * Modifying filter parameters and clicking `"Apply Filters"` appends query strings to the URL (`/admin/audit?search=x&action=y&entityType=z`), refreshing the log feed.
+
+---
+
+### 3. Requirements-Analysis Scenarios
+
+#### Scenario H1: Activate Pending User
+* **Actor**: [ADMIN](Shared-Domain-Glossary#role)
+* **Goal**: Authorize a newly registered researcher's user account to grant portal access.
+* **Preconditions**:
+  * The administrator is logged in and is on Screen H1.
+  * A user account exists with `active === false`.
+* **Trigger**: The administrator toggles the active switch for the pending user.
+* **Main Flow**:
+  1. The administrator toggles the active status switch next to the user's email.
+  2. The interface submits the change, invoking the `toggleUserActivationAction` Server Action.
+  3. The server validates the administrator's credentials.
+  4. The server updates the user's `active` field in the database to `true`.
+  5. The server revalidates the `/admin/users` path.
+  6. The client re-renders the user panel, showing the account status as active.
+* **Postconditions**: The user account is activated, enabling immediate portal sign-in.
+* **Involved Screens**: [User Accounts Panel Page (`/admin/users`)](#screen-h1).
+* **Involved Entities**: [User (Usuario)](Shared-Domain-Glossary#user), [Role (Rol)](Shared-Domain-Glossary#role).
+* **Evidence**: [`admin/users/actions.ts:L16-35`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/admin/users/actions.ts#L16-L35), [`admin/users/UserControls.tsx:L82`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/admin/users/UserControls.tsx#L82).
+* **Confidence**: `[Observed]`
+
+#### Scenario H2: Edit System Options with Safe Delete
+* **Actor**: [ADMIN](Shared-Domain-Glossary#role)
+* **Goal**: Remove an option list value and reassign all associated records to prevent orphan references.
+* **Preconditions**:
+  * The administrator is on Screen H2.
+  * The option value `"PhD"` exists in list `"thesisLevel"` and is referenced by 3 theses.
+* **Trigger**: The administrator clicks `"Delete Option"` next to `"PhD"`.
+* **Main Flow**:
+  1. The administrator clicks the delete button.
+  2. The system calls `checkOptionUsage("thesisLevel", "PhD")` and determines that 3 thesis records reference this value.
+  3. The system displays the Safe Reassignment Delete Dialog.
+  4. The administrator selects `"Grade"` as the replacement option from the dropdown menu.
+  5. The administrator clicks `"Confirm Deletion"`.
+  6. The system invokes the `deleteOptionSafe` Server Action passing the option ID and replacement value `"Grade"`.
+  7. The server opens an atomic transaction (`$transaction`):
+     * Updates all theses where `level` equals `"PhD"`, setting the level to `"Grade"`.
+     * Deletes the `"PhD"` option from the `SystemOption` table.
+  8. The transaction commits successfully.
+  9. The server revalidates the path `/admin/lists`.
+  10. Screen H2 re-renders, displaying the updated options list.
+* **Alternative Flows**:
+  * **Clearing References to Null**:
+    * If the administrator selects no replacement option and clicks confirm, the transaction updates the associated theses, setting `level` to `null`, then deletes the option record.
+* **Postconditions**: The option is deleted from the configuration lookup table, and all referencing entities are updated.
+* **Involved Screens**: [Options Lists Editor Dashboard Page (`/admin/lists`)](#screen-h2).
+* **Involved Entities**: [System Option (Opción del Sistema)](Shared-Domain-Glossary#system-option), [Thesis (Tesis)](Shared-Domain-Glossary#thesis).
+* **Evidence**: [`admin/lists/actions.ts:L49-82`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/admin/lists/actions.ts#L49-L82), [`admin/lists/actions.ts:L84-157`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/admin/lists/actions.ts#L84-L157), [`admin/lists/ListDashboardClient.tsx:L120-185`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/admin/lists/ListDashboardClient.tsx#L120-L185).
+* **Confidence**: `[Observed]`
+
+#### Scenario H3: View Audit Log Entries
+* **Actor**: [ADMIN](Shared-Domain-Glossary#role)
+* **Goal**: Review the log entries of recent modifications to locate a deletion.
+* **Preconditions**:
+  * The administrator is logged in and is on Screen H4.
+* **Trigger**: The administrator filters the logs by action `"DELETE"`.
+* **Main Flow**:
+  1. The administrator selects `"DELETE"` in the Operation Action dropdown.
+  2. The administrator clicks `"Apply Filters"`.
+  3. The system appends search query parameters to the URL and redirects to `/admin/audit?action=DELETE`.
+  4. The page queries the database `AuditLog` table using `{ where: { action: "DELETE" } }`.
+  5. The system returns the matching logs sorted by newest.
+  6. The system recalculates statistics metrics cards.
+  7. Screen H4 re-renders the table, displaying only deletion entries.
+* **Postconditions**: Paginated deletion logs are displayed.
+* **Involved Screens**: [Administrative Audit Logs Feed Page (`/admin/audit`)](#screen-h4).
+* **Involved Entities**: [Audit Log (Log de Auditoría)](Shared-Domain-Glossary#audit-log).
+* **Evidence**: [`admin/audit/page.tsx:L41-92`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/admin/audit/page.tsx#L41-L92), [`admin/audit/page.tsx:L360-432`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/admin/audit/page.tsx#L360-L432).
+* **Confidence**: `[Observed]`
+
+---
+
+### 4. Business Rules
+
+#### Rule H1: Administrator Authorization Validation
+* **Constraint**: Access to routes starting with `/admin/*` and the execution of administrative Server Actions must be blocked immediately unless the user has an active authenticated session (`active === true`) and their role is explicitly set to `ADMIN`.
+* **Evidence**: [`admin/users/actions.ts:L9-14`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/admin/users/actions.ts#L9-L14), [`admin/lists/actions.ts:L8-13`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/admin/lists/actions.ts#L8-L13), [`admin/audit/page.tsx:L41-45`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/admin/audit/page.tsx#L41-L45)
+* **Confidence**: `[Observed]`
+
+#### Rule H2: Self-Deletion Blocking Rule
+* **Constraint**: An administrator cannot delete their own active user account. The `deleteUserAction` Server Action must check if the target `userId` matches the active session user ID and throw an error: `"Cannot delete your own admin account."`
+* **Evidence**: [`admin/users/actions.ts:L62-64`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/admin/users/actions.ts#L62-L64)
+* **Confidence**: `[Observed]`
+
+#### Rule H3: Unique Member Mapping
+* **Constraint**: A Core Domain [Member](Shared-Domain-Glossary#member) profile can be linked to at most one IAM [User](Shared-Domain-Glossary#user) account. If an administrator attempts to link a member profile that is already assigned to another user, the server must reject the mutation and throw an error: `"This member is already assigned to user: <email>"`
+* **Evidence**: [`admin/users/actions.ts:L82-91`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/admin/users/actions.ts#L82-L91)
+* **Confidence**: `[Observed]`
+
+#### Rule H4: Compound Option Uniqueness
+* **Constraint**: Options in lookup lists must be unique. The `SystemOption` model must enforce compound uniqueness on `[listName, value]`, preventing duplicate entries (e.g., adding "PhD" twice to the "thesisLevel" list).
+* **Evidence**: [`admin/lists/actions.ts:L41-44`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/admin/lists/actions.ts#L41-L44), [`prisma/schema.prisma:L238`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/prisma/schema.prisma#L238)
+* **Confidence**: `[Observed]`
+
+#### Rule H5: Safe Cascade Reassignment Transaction
+* **Constraint**: Deleting a `SystemOption` referenced by other database records must not violate database integrity. The reassignment of affected records to a replacement value (or setting them to `null`) and the deletion of the option must execute within an atomic transaction.
+* **Evidence**: [`admin/lists/actions.ts:L100-150`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/admin/lists/actions.ts#L100-L150)
+* **Confidence**: `[Observed]`
+
+#### Rule H6: Mandatory Audit Log Capture
+* **Constraint**: Any modification of system settings or core domain records must create a log entry in the `AuditLog` table, capturing the timestamp, action type, user email, user ID, and a detailed description of the changes.
+* **Evidence**: [`admin/config/actions.ts:L60-70`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/admin/config/actions.ts#L60-L70)
+* **Confidence**: `[Observed]`
+
+---
+
+### 5. Data and API Contracts
+
+#### Server Action: `toggleUserActivationAction`
+* **Contract Endpoint**: Server Action to toggle user activation.
+* **Input Parameters**: `formData` containing `userId` (String).
+* **Outputs**: None (revalidates `/admin/users`).
+* **Evidence**: [`admin/users/actions.ts:L16-35`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/admin/users/actions.ts#L16-L35)
+* **Confidence**: `[Observed]`
+
+#### Server Action: `deleteOptionSafe`
+* **Contract Endpoint**: Server Action to transactionally delete a lookup option.
+* **Input Parameters**: `id` (String, Required), `replacementValue` (String, Optional).
+* **Outputs**: `{ success: true }` or `{ success: false, error: string }`
+* **Evidence**: [`admin/lists/actions.ts:L85-157`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/admin/lists/actions.ts#L85-L157)
+* **Confidence**: `[Observed]`
+
+#### Server Action: `saveSystemSettings`
+* **Contract Endpoint**: Server Action to save global portal configurations.
+* **Input Parameters**: `formData` containing welcome strings, logo URLs, and activation switches.
+* **Outputs**: None.
+* **Evidence**: [`admin/config/actions.ts:L7-76`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/admin/config/actions.ts#L7-L76)
+* **Confidence**: `[Observed]`
+
+---
+
+### 6. Negative Findings
+* **No Administrative Audit Log Deletion**: There are **no observed Server Actions or UI controls** allowing administrators to delete or clear audit log entries. The auditing system functions as an append-only ledger.
+* **No Direct SMTP Configurator**: The configurations panel does not allow administrators to configure SMTP credentials or email endpoints dynamically. These configurations are managed through server-side environment variables.
+
+---
+
+### 7. Open Questions
+* **Automated Audit Archive**: We should clarify if future expansions will require automated data archiving or purging of audit logs after a set period to prevent database size inflation.
+
+
+
+
+
