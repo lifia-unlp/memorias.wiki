@@ -4,68 +4,44 @@ This document serves as the single, authoritative, evidence-based source of trut
 
 ---
 
-## 📚 Core Entity Glossary Index
-1. [User (Usuario)](#user)
-2. [Role (Rol)](#role)
-3. [Member (Miembro)](#member)
-4. [Project (Proyecto)](#project)
-5. [Thesis (Tesis)](#thesis)
-6. [Scholarship (Beca)](#scholarship)
-7. [Publication (Publicación)](#publication)
-8. [System Option (Opción del Sistema)](#system-option)
-9. [Audit Log (Log de Auditoría)](#audit-log)
-10. [System Setting (Ajuste del Sistema)](#system-setting)
-11. [Report (Reporte)](#report)
+## 🏛️ Architectural Note: Domain-Driven Design (DDD)
+The **Memorias** suite of applications adheres strictly to **Domain-Driven Design (DDD)** principles to maintain clean, decoupled boundaries between different layers of the software ecosystem. 
+
+Concepts and entities are conceptually separated into distinct **Bounded Contexts** to prevent domain pollution. This separation ensures that the **Core Domain** (which captures the real-world logic of the academic research laboratory) remains isolated from generic cross-cutting implementation concerns like authentication, system configurations, and auditing. This clean separation explains why the read-only **Memorias Copilot** can operate seamlessly on the Core Domain Bounded Context without dragging along authentication or database audit details.
 
 ---
 
-<a id="user"></a>
-## 1. User (Usuario)
-* **Definition**: An authenticated identity registered in the system. Users must be explicitly activated by an administrator before gaining access. A User may optionally link to a physical [Member](#member) profile.
-* **Confidence Level**: `[Observed]`
-* **Evidence**: [`schema.prisma:L12-35`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/prisma/schema.prisma#L12-L35), [`auth.ts`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/auth.ts)
+## 📚 Bounded Context Index
 
-### Attributes & Fields
-| Field Name | Data Type | Constraints / Attributes | Description | Evidence & Confidence |
-| :--- | :--- | :--- | :--- | :--- |
-| `id` | `String` | Primary Key, UUID | Unique identifier of the user account. | `[Observed]` schema.prisma L13 |
-| `email` | `String` | Unique | Login email credential. | `[Observed]` schema.prisma L14 |
-| `name` | `String?` | Optional | Visual name. | `[Observed]` schema.prisma L15 |
-| `role` | `Role` | Default: `USER` | Authorization tier of the user. | `[Observed]` schema.prisma L16 |
-| `active` | `Boolean` | Default: `false` | Access control status. Must be toggled to `true` by an admin. | `[Observed]` schema.prisma L17 |
-| `emailVerified` | `DateTime?` | Optional | Verification timestamp. | `[Observed]` schema.prisma L18 |
-| `image` | `String?` | Optional | Profile image URL. | `[Observed]` schema.prisma L19 |
-| `notificationEmail` | `String?` | Optional | Target email address to send notifications. | `[Observed]` schema.prisma L24 |
-| `avatarUrl` | `String?` | Optional | Dedicated custom avatar link. | `[Observed]` schema.prisma L25 |
-| `digestEmails` | `Boolean` | Default: `false` | Preference toggle to receive digest summaries. | `[Observed]` schema.prisma L26 |
-| `immediateNotifications`| `Boolean` | Default: `true` | Preference toggle to receive real-time notifications. | `[Observed]` schema.prisma L27 |
-| `memberId` | `String?` | Unique, Foreign Key | Optional reference linking the user account to a physical [Member](#member). | `[Observed]` schema.prisma L29-30 |
+### 1. [Core Domain Bounded Context (Core Domain Models)](#core-domain-context)
+*The pure business space representing the academic laboratory. Shared directly between both `memorias-web` and `memorias-copilot`.*
+* [Member (Miembro)](#member)
+* [Project (Proyecto)](#project)
+* [Thesis (Tesis)](#thesis)
+* [Scholarship (Beca)](#scholarship)
+* [Publication (Publicación)](#publication)
 
-### Relationships
-* **Member**: One-to-One (Optional) -> Links to a [Member](#member) profile.
-* **Accounts**: One-to-Many -> Supporting OAuth provider credentials.
-* **Sessions**: One-to-Many -> Login sessions.
-* **Reports**: One-to-Many -> Custom reports created by the user.
+### 2. [Identity & Access Management (IAM) Bounded Context (Generic Subdomain)](#iam-context)
+*Generic security, user, and session layers specific to application access. Utilized by `memorias-web`.*
+* [User (Usuario)](#user)
+* [Role (Rol)](#role)
+
+### 3. [Supporting & System Administration Context](#admin-context)
+*Cross-cutting infrastructure logs, options lookup systems, and administrative templates.*
+* [System Option (Opción del Sistema)](#system-option)
+* [Audit Log (Log de Auditoría)](#audit-log)
+* [System Setting (Ajuste del Sistema)](#system-setting)
+* [Report (Reporte)](#report)
 
 ---
 
-<a id="role"></a>
-## 2. Role (Rol)
-* **Definition**: An enumeration specifying the administrative and functional authorization tiers of a system [User](#user).
-* **Confidence Level**: `[Observed]`
-* **Evidence**: [`schema.prisma:L37-41`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/prisma/schema.prisma#L37-L41)
+<a id="core-domain-context"></a>
+# 🟢 Core Domain Bounded Context
 
-### Values
-| Enum Value | Description |
-| :--- | :--- |
-| `USER` | Basic authenticated user. Links to a personal [Member](#member) profile. |
-| `EDITOR` | Privileged user with rights to create, update, and manage global records. |
-| `ADMIN` | Global administrator. Authorizes pending user accounts, views audit logs, and edits options. |
-
----
+The Core Domain models represent the real-world entities and workflows of an academic scientific laboratory. These business structures are decoupled from authentication, tracking researcher profiles, deliverables, and publications.
 
 <a id="member"></a>
-## 3. Member (Miembro)
+## Member (Miembro)
 * **Definition**: The professional record of a research lab member, containing biography, academic positions, CV notes, and research relations.
 * **Confidence Level**: `[Observed]`
 * **Evidence**: [`schema.prisma:L78-127`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/prisma/schema.prisma#L78-L127)
@@ -105,7 +81,7 @@ This document serves as the single, authoritative, evidence-based source of trut
 | `tags` | `String[]` | Array of Strings | Arbitrary classification tags. | `[Observed]` L117 |
 
 ### Relationships
-* **User**: One-to-One (Optional) -> Links to a registered system [User](#user) account.
+* **User**: One-to-One (Optional) -> Links to a registered system [User](#user) account in the IAM Bounded Context.
 * **Projects**: Many-to-Many -> [Projects](#project) the member participates in.
 * **Theses**: Many-to-Many -> [Theses](#thesis) the member directs, co-directs, or authors.
 * **Scholarships**: Many-to-Many -> [Scholarships](#scholarship) held or directed by the member.
@@ -114,7 +90,7 @@ This document serves as the single, authoritative, evidence-based source of trut
 ---
 
 <a id="project"></a>
-## 4. Project (Proyecto)
+## Project (Proyecto)
 * **Definition**: A formal research initiative funded by an external agency, consisting of a title, code, directors, and associated members.
 * **Confidence Level**: `[Observed]`
 * **Evidence**: [`schema.prisma:L129-153`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/prisma/schema.prisma#L129-L153)
@@ -131,7 +107,7 @@ This document serves as the single, authoritative, evidence-based source of trut
 | `director` | `String?` | Optional | Name of the primary project director. | `[Observed]` L136 |
 | `coDirector` | `String?` | Optional | Name of the project co-director. | `[Observed]` L137 |
 | `responsibleGroup`| `String?` | Optional | Operating research group responsible for the project. | `[Observed]` L138 |
-| `fundingAgency`| `String?` | Optional | external organization funding this project. | `[Observed]` L139 |
+| `fundingAgency`| `String?` | Optional | External organization funding this project. | `[Observed]` L139 |
 | `amount` | `String?` | Optional | Amount of research funding granted. | `[Observed]` L140 |
 | `summary` | `String?` | Optional, Rich text | Brief description/summary of the project. | `[Observed]` L141 |
 | `website` | `String?` | Optional | External project homepage link. | `[Observed]` L142 |
@@ -147,7 +123,7 @@ This document serves as the single, authoritative, evidence-based source of trut
 ---
 
 <a id="thesis"></a>
-## 5. Thesis (Tesis)
+## Thesis (Tesis)
 * **Definition**: An academic thesis conducted within the laboratory, tracking the student, directors, start/end dates, and completion progress.
 * **Confidence Level**: `[Observed]`
 * **Evidence**: [`schema.prisma:L155-182`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/prisma/schema.prisma#L155-L182)
@@ -183,7 +159,7 @@ This document serves as the single, authoritative, evidence-based source of trut
 ---
 
 <a id="scholarship"></a>
-## 6. Scholarship (Beca)
+## Scholarship (Beca)
 * **Definition**: An academic scholarship or fellowship awarded to a lab student, funded by an agency (like CONICET or CIC) to support their research.
 * **Confidence Level**: `[Observed]`
 * **Evidence**: [`schema.prisma:L184-204`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/prisma/schema.prisma#L184-L204)
@@ -198,7 +174,7 @@ This document serves as the single, authoritative, evidence-based source of trut
 | `student` | `String?` | Optional | Student holding the scholarship. | `[Observed]` L189 |
 | `director` | `String?` | Optional | Primary scholarship director. | `[Observed]` L190 |
 | `coDirector` | `String?` | Optional | Scholarship co-director. | `[Observed]` L191 |
-| `fundingAgency`| `String?` | Optional | external organization financing the fellowship. | `[Observed]` L192 |
+| `fundingAgency`| `String?` | Optional | External organization financing the fellowship. | `[Observed]` L192 |
 | `startDate` | `DateTime?` | Optional, Date-only | Fellowship activation date. | `[Observed]` L193 |
 | `endDate` | `DateTime?` | Optional, Date-only | Fellowship completion date. | `[Observed]` L194 |
 | `summary` | `String?` | Optional | Description or terms of the scholarship. | `[Observed]` L195 |
@@ -212,7 +188,7 @@ This document serves as the single, authoritative, evidence-based source of trut
 ---
 
 <a id="publication"></a>
-## 7. Publication (Publicación)
+## Publication (Publicación)
 * **Definition**: An academic article, conference proceeding, or book chapter authored by laboratory members, backed by structured BibTeX records.
 * **Confidence Level**: `[Observed]`
 * **Evidence**: [`schema.prisma:L206-231`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/prisma/schema.prisma#L206-L231)
@@ -239,8 +215,63 @@ This document serves as the single, authoritative, evidence-based source of trut
 
 ---
 
+<a id="iam-context"></a>
+# 🔵 Identity & Access Management (IAM) Bounded Context
+
+The Identity & Access Management models represent a Generic Subdomain containing the technical logic for user registration, multi-provider secure login sessions, and basic site navigation permissions. Decoupled from the Core Domain, these entities exist purely to authenticate and authorize individuals.
+
+<a id="user"></a>
+## User (Usuario)
+* **Definition**: An authenticated identity registered in the system. Users must be explicitly activated by an administrator before gaining access. A User may optionally link to a physical [Member](#member) profile.
+* **Confidence Level**: `[Observed]`
+* **Evidence**: [`schema.prisma:L12-35`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/prisma/schema.prisma#L12-L35), [`auth.ts`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/auth.ts)
+
+### Attributes & Fields
+| Field Name | Data Type | Constraints / Attributes | Description | Evidence & Confidence |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | `String` | Primary Key, UUID | Unique identifier of the user account. | `[Observed]` schema.prisma L13 |
+| `email` | `String` | Unique | Login email credential. | `[Observed]` schema.prisma L14 |
+| `name` | `String?` | Optional | Visual name. | `[Observed]` schema.prisma L15 |
+| `role` | `Role` | Default: `USER` | Authorization tier of the user. | `[Observed]` schema.prisma L16 |
+| `active` | `Boolean` | Default: `false` | Access control status. Must be toggled to `true` by an admin. | `[Observed]` schema.prisma L17 |
+| `emailVerified` | `DateTime?` | Optional | Verification timestamp. | `[Observed]` schema.prisma L18 |
+| `image` | `String?` | Optional | Profile image URL. | `[Observed]` schema.prisma L19 |
+| `notificationEmail` | `String?` | Optional | Target email address to send notifications. | `[Observed]` schema.prisma L24 |
+| `avatarUrl` | `String?` | Optional | Dedicated custom avatar link. | `[Observed]` schema.prisma L25 |
+| `digestEmails` | `Boolean` | Default: `false` | Preference toggle to receive digest summaries. | `[Observed]` schema.prisma L26 |
+| `immediateNotifications`| `Boolean` | Default: `true` | Preference toggle to receive real-time notifications. | `[Observed]` schema.prisma L27 |
+| `memberId` | `String?` | Unique, Foreign Key | Optional reference linking the user account to a physical [Member](#member). | `[Observed]` schema.prisma L29-30 |
+
+### Relationships
+* **Member**: One-to-One (Optional) -> Links to a [Member](#member) profile in the Core Domain.
+* **Accounts**: One-to-Many -> Supporting OAuth provider credentials.
+* **Sessions**: One-to-Many -> Login sessions.
+* **Reports**: One-to-Many -> Custom reports created by the user.
+
+---
+
+<a id="role"></a>
+## Role (Rol)
+* **Definition**: An enumeration specifying the administrative and functional authorization tiers of a system [User](#user).
+* **Confidence Level**: `[Observed]`
+* **Evidence**: [`schema.prisma:L37-41`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/prisma/schema.prisma#L37-L41)
+
+### Values
+| Enum Value | Description |
+| :--- | :--- |
+| `USER` | Basic authenticated user. Links to a personal [Member](#member) profile. |
+| `EDITOR` | Privileged user with rights to create, update, and manage global records. |
+| `ADMIN` | Global administrator. Authorizes pending user accounts, views audit logs, and edits options. |
+
+---
+
+<a id="admin-context"></a>
+# 🟡 Supporting & System Administration Context
+
+The Supporting and System Administration Context contains supporting subdomains and cross-cutting infrastructural concerns necessary to run and configure the application, persist logs, edit forms, and compose reporting outputs.
+
 <a id="system-option"></a>
-## 8. System Option (Opción del Sistema)
+## System Option (Opción del Sistema)
 * **Definition**: A configurable list value utilized to populate select inputs across the application (e.g. lab positions, academic ranks).
 * **Confidence Level**: `[Observed]`
 * **Evidence**: [`schema.prisma:L233-240`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/prisma/schema.prisma#L233-L240)
@@ -255,7 +286,7 @@ This document serves as the single, authoritative, evidence-based source of trut
 ---
 
 <a id="audit-log"></a>
-## 9. Audit Log (Log de Auditoría)
+## Audit Log (Log de Auditoría)
 * **Definition**: A transactional record capture that logs CRUD operations executed inside the portal, detailing who modified which entity and when.
 * **Confidence Level**: `[Observed]`
 * **Evidence**: [`schema.prisma:L242-252`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/prisma/schema.prisma#L242-L252)
@@ -276,7 +307,7 @@ This document serves as the single, authoritative, evidence-based source of trut
 ---
 
 <a id="system-setting"></a>
-## 10. System Setting (Ajuste del Sistema)
+## System Setting (Ajuste del Sistema)
 * **Definition**: A simple key-value store in the database enabling global site configuration variables.
 * **Confidence Level**: `[Observed]`
 * **Evidence**: [`schema.prisma:L254-259`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/prisma/schema.prisma#L254-L259)
@@ -290,7 +321,7 @@ This document serves as the single, authoritative, evidence-based source of trut
 ---
 
 <a id="report"></a>
-## 11. Report (Reporte)
+## Report (Reporte)
 * **Definition**: A custom report template layout designed and saved by a user to display filtered summaries of lab deliverables.
 * **Confidence Level**: `[Observed]`
 * **Evidence**: [`schema.prisma:L261-269`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/prisma/schema.prisma#L261-L269)
@@ -304,4 +335,4 @@ This document serves as the single, authoritative, evidence-based source of trut
 | `userId` | `String` | Foreign Key | Owner ID who created the report. | `[Observed]` L265 |
 
 ### Relationships
-* **User**: Many-to-One -> Belongs to the registered [User](#user) who designed and saved the report block layout.
+* **User**: Many-to-One -> Belongs to the registered [User](#user) in the IAM context who designed and saved the report block layout.
