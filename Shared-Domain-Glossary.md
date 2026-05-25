@@ -104,8 +104,8 @@ The Core Domain models represent the real-world entities and workflows of an aca
 | `slug` | `String` | Unique | Route identifier slug. | `[Observed]` L133 |
 | `startDate` | `DateTime?` | Optional, Date-only | Project startup date. | `[Observed]` L134 |
 | `endDate` | `DateTime?` | Optional, Date-only | Project closure date. | `[Observed]` L135 |
-| `director` | `String?` | Optional | Name of the primary project director. | `[Observed]` L136 |
-| `coDirector` | `String?` | Optional | Name of the project co-director. | `[Observed]` L137 |
+| `director` | `String?` | Optional | Name of the primary project director(s). <br>**Legacy DB Constraint**: Although singular in database naming to avoid migration impacts, this field is conceptually plural and may contain multiple directors' names. | `[Observed]` L136 |
+| `coDirector` | `String?` | Optional | Name of the project co-director(s). <br>**Legacy DB Constraint**: Although singular in database naming to avoid migration impacts, this field is conceptually plural and may contain multiple co-directors' names. | `[Observed]` L137 |
 | `responsibleGroup`| `String?` | Optional | Operating research group responsible for the project. | `[Observed]` L138 |
 | `fundingAgency`| `String?` | Optional | External organization funding this project. | `[Observed]` L139 |
 | `amount` | `String?` | Optional | Amount of research funding granted. | `[Observed]` L140 |
@@ -137,8 +137,8 @@ The Core Domain models represent the real-world entities and workflows of an aca
 | `career` | `String?` | Optional | Academic career name. | `[Observed]` L159 |
 | `level` | `String?` | Configurable list reference | Academic level (e.g. PhD, Masters, Grade). | `[Observed]` L160 |
 | `student` | `String?` | Optional | Name of the student authoring the thesis. | `[Observed]` L161 |
-| `director` | `String?` | Optional | Name of the primary thesis director. | `[Observed]` L162 |
-| `coDirector` | `String?` | Optional | Name of the thesis co-director. | `[Observed]` L163 |
+| `director` | `String?` | Optional | Name of the thesis director(s). <br>**Legacy DB Constraint**: Although singular in database naming to avoid migration impacts, this field is conceptually plural and may contain multiple directors' names. | `[Observed]` L162 |
+| `coDirector` | `String?` | Optional | Name of the thesis co-director(s). <br>**Legacy DB Constraint**: Although singular in database naming to avoid migration impacts, this field is conceptually plural and may contain multiple co-directors' names. | `[Observed]` L163 |
 | `otherAdvisors`| `String?` | Optional | Other thesis advisors or committee members. | `[Observed]` L164 |
 | `startDate` | `DateTime?` | Optional, Date-only | Research startup date. | `[Observed]` L165 |
 | `endDate` | `DateTime?` | Optional, Date-only | Defense or graduation date. | `[Observed]` L166 |
@@ -172,8 +172,8 @@ The Core Domain models represent the real-world entities and workflows of an aca
 | `slug` | `String` | Unique | Route identifier slug. | `[Observed]` L187 |
 | `type` | `String?` | Configurable list reference | Category type of scholarship. | `[Observed]` L188 |
 | `student` | `String?` | Optional | Student holding the scholarship. | `[Observed]` L189 |
-| `director` | `String?` | Optional | Primary scholarship director. | `[Observed]` L190 |
-| `coDirector` | `String?` | Optional | Scholarship co-director. | `[Observed]` L191 |
+| `director` | `String?` | Optional | Primary scholarship director(s). <br>**Legacy DB Constraint**: Although singular in database naming to avoid migration impacts, this field is conceptually plural and may contain multiple directors' names. | `[Observed]` L190 |
+| `coDirector` | `String?` | Optional | Scholarship co-director(s). <br>**Legacy DB Constraint**: Although singular in database naming to avoid migration impacts, this field is conceptually plural and may contain multiple co-directors' names. | `[Observed]` L191 |
 | `fundingAgency`| `String?` | Optional | External organization financing the fellowship. | `[Observed]` L192 |
 | `startDate` | `DateTime?` | Optional, Date-only | Fellowship activation date. | `[Observed]` L193 |
 | `endDate` | `DateTime?` | Optional, Date-only | Fellowship completion date. | `[Observed]` L194 |
