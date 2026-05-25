@@ -453,3 +453,291 @@ The system exposes a public researcher directory with pagination, search tags, a
 
 ### 7. Open Questions
 * **Member to User Account Mapping**: We observed that while a system `User` links to a `Member` profile via `User.memberId`, there is no explicit UI screen to manage this linking for standard editors. We should examine the administrator dashboard (`/admin`) to confirm if admins manage this context mapping.
+
+---
+
+## 📚 Module C: Projects & Funding Management
+
+This module covers the public research projects catalog, dynamic search and filtering, detailed project abstracts, related research deliverables (theses, scholarships, publications), curator mutations, and strict referential integrity checks during deletion.
+
+---
+
+### 1. Application Overview (Module C)
+The system exposes a public directory of academic research projects with pagination, keyword search, and associated lab members. Curators (users holding [EDITOR](Shared-Domain-Glossary#role) or [ADMIN](Shared-Domain-Glossary#role) roles) can create, edit, and delete [Project](Shared-Domain-Glossary#project) profiles. Project records track critical academic parameters such as funding agencies, budgets, timelines, and directors. To protect database consistency, the deletion of projects is strictly governed by a referential integrity protection system that blocks deletion if any active [Thesis](Shared-Domain-Glossary#thesis), [Scholarship](Shared-Domain-Glossary#scholarship), or [Publication](Shared-Domain-Glossary#publication) is associated with the project.
+
+---
+
+### 2. Screen Inventory
+
+#### Screen C1: Research Projects Directory Page (`/projects`)
+* **Purpose**: Directory catalog listing all research laboratory projects.
+* **Observable Interface Widgets**:
+  * **Hero Banner**: Displays high-contrast title "Research Projects" and a description over a styled gradient backdrop (`linear-gradient(135deg, var(--mui-palette-primary-main) 0%, var(--mui-palette-primary-dark) 100%)`) with an overlay wave SVG element. Contains the "Add Project" button (visible only to [EDITOR](Shared-Domain-Glossary#role) or [ADMIN](Shared-Domain-Glossary#role) roles).
+  * **Search Keywords Input**: Textbox named `q` that filters project cards in real-time by title, code, summary, director/co-director names, funding agency, or tags.
+  * **Paging Limit Selector**: Select dropdown (`limit`) configuring pagination size (10, 20, 30, or 100 items per page).
+  * **Filter Button**: Triggers the search query and page refresh with matching parameters.
+  * **Clear Button**: (Visible only if a query is active or limit is customized) resets search parameters.
+  * **Project Cards Grid**: Renders card items containing:
+    * Project Title (underlined and colored primary on hover, clicking it or the card navigates to `/projects/[slug]`).
+    * Project Code Chip (rendered with label `Code: {code}` as a border-outlined metadata badge).
+    * Timeline Box: Displays `Timeline: {startDate} - {endDate}` (with dates formatted in `"en-US"` format as `Jan Year`, or displaying `"Ongoing"` if `endDate` is null).
+    * Directors Block: Lists the names of the `Director` and `Co-Director` if set.
+    * Summary Snippet: Renders up to 3 lines of the project summary abstract.
+    * Associated Members: Commas-separated list of clickable names linking to their respective `/members/[slug]` profiles.
+    * Research Tags: High-contrast badge chips displaying `#tag` (up to 4 tags are rendered).
+  * **Pagination Component**: Bottom controls to navigate across pages.
+* **Flows & Navigation**:
+  * Clicking any card navigates to `/projects/[slug]`.
+  * Clicking an associated member's name navigates to `/members/[slug]`.
+  * Clicking "Add Project" navigates to `/projects/new`.
+
+#### Screen C2: Project Detail Page (`/projects/[slug]`)
+* **Purpose**: Public detail view of a project, detailing its abstract, parameters, research area keywords, and linked lab deliverables.
+* **Observable Interface Widgets**:
+  * **Gradient Header Banner**: Renders code chip, project title, and timeline dates.
+  * **Curator Actions Panel**: (Visible only to [EDITOR](Shared-Domain-Glossary#role) or [ADMIN](Shared-Domain-Glossary#role) roles) "Edit Project" button (navigates to `/projects/[slug]/edit`) and "Delete Project" button.
+  * **Left Content Column**:
+    * **Project Abstract Card**: Renders the full `summary` text (respecting white space formatting), or a placeholder italic text if empty.
+    * **Related Theses Card**: (Rendered only if there are associated theses) list of student theses referencing the project.
+    * **Related Scholarships Card**: (Rendered only if associated scholarships exist) grid layout showing scholarships funded under the project.
+    * **Related Publications Card**: (Rendered only if associated publications exist) directory listing of all papers generated from the project sorted by year.
+  * **Right Metadata Sidebar**:
+    * **Project Details Card**: Lists the `Director`, `Co-Director`, `Funding Agency`, `Funding Amount` (budget), `Responsible Group`, and a `Visit Website` button (enabled only if the project website URL is configured).
+    * **Involved Lab Members Card**: Renders a list displaying each associated member's photo avatar (or initials fallback), full name (clicking the card navigates to `/members/[slug]`), and lab position.
+    * **Research Areas Card**: (Rendered only if tags exist) tag cloud displaying all project tags.
+* **Flows & Navigation**:
+  * Clicking "Edit Project" navigates to `/projects/[slug]/edit`.
+  * Clicking "Delete Project" triggers the Delete Confirmation Dialog.
+  * Clicking any involved member's card or related deliverables navigates directly to their details.
+
+#### Screen C3: Project Form Page (`/projects/new` & `/projects/[slug]/edit`)
+* **Purpose**: Content management interface allowing authorized curators to register new or modify existing research projects.
+* **Observable Interface Widgets**:
+  * **Project Title TextField**: Standard text input (Required).
+  * **SEO Slug TextField**: Route URL path input (Required). Displays an "Auto-Generated" green badge chip if the slug is set to automatically track the title, or a "Reset Auto" button if the actor has overridden the slug.
+  * **Featured Project Switcher**: Highlights this project in the dashboard feeds. Rendered in a highlighted Box container.
+  * **Metadata TextFields**: `Project Code` (e.g. `I110`) and `Responsible Group`.
+  * **Timeline DatePickers**: `Start Date` (Required) and `End Date` (Required).
+  * **Funding & Leadership TextFields**: `Director Name`, `Co-Director Name`, `Funding Agency`, `Funding Amount`, and `Project Website Link`.
+  * **Summary textarea**: Multiline text editor (rendered with 6 rows).
+  * **Research Topics Widget**: Dynamic tag creator (`TagWidget`) managing project keywords.
+  * **Involved Lab Members Selector**: A specialized component (`MemberSelector`) rendering a grid of laboratory member cards with a search textfilter, letting curators add or remove associated researchers.
+* **Flows & Navigation**:
+  * Typing in `Project Title` auto-generates the lowercase URL-safe slug unless the user manually edits the `SEO Slug` field (marking it as overridden).
+  * Clicking "Reset Auto" deletes manual overrides and syncs the slug back to the title's input.
+  * Clicking "Cancel" returns the actor to `/projects/[slug]` or `/projects`.
+  * Clicking "Create Project" or "Save Changes" submits the form to the backend server.
+  * If a duplicate title warning is returned, a confirm dialog is shown asking the user whether they want to bypass validation.
+
+---
+
+### 3. Requirements-Analysis Scenarios
+
+#### Scenario C1: Register Project
+* **Actor**: [EDITOR](Shared-Domain-Glossary#role) or [ADMIN](Shared-Domain-Glossary#role)
+* **Goal**: Create a new research project record in the portal directory.
+* **Preconditions**:
+  * The actor has an active authenticated session holding Curator permissions.
+  * The actor is on the `/projects/new` page.
+* **Trigger**: The actor inputs project parameters and clicks "Create Project".
+* **Main Flow**:
+  1. The actor inputs Project Title `"Distributed Ledger Technology in Smart Cities"`.
+  2. The system automatically normalizes and sets the SEO Slug value to `"distributed-ledger-technology-in-smart-cities"`.
+  3. The actor inputs Code `"DLT-2026"`, Start/End dates, leadership, and funding agency `"ANPCyT"`.
+  4. The actor adds three keyword tags using the topics widget.
+  5. The actor selects two researchers in the involved member selector grid.
+  6. The actor clicks "Create Project".
+  7. The system queries the database to ensure no matching project title exists case-insensitively.
+  8. The system invokes the `createProject` Server Action, inserting the new record into the `Project` database table, establishing many-to-many connections with selected member profiles, writing a `CREATE` log to the [Audit Log](Shared-Domain-Glossary#audit-log) table, revalidating the `/projects` cache, and redirecting back to `/projects`.
+* **Alternative Flows**:
+  * **Bypassing Duplicate Title Interceptor**:
+    * If the title match check detects a duplicate title record, the server returns a duplicate error.
+    * The client form catches the status and displays a browser confirmation modal: `"A project titled 'Distributed Ledger Technology in Smart Cities' already exists. Do you want to save this project entry anyway?"`.
+    * The actor clicks "OK" to bypass.
+    * The client appends `"ignoreDuplicateCheck" = "true"` to the form data and resubmits.
+    * The server action receives the bypass parameter, ignores the title check, and successfully registers the project.
+* **Error or Empty States**:
+  * **Missing Required Fields**: If start/end dates are empty, the form displays the validation warning `"Start Date and End Date are required fields."` and halts the submission.
+  * **Duplicate Slug Clash**: If another project already uses the slug `"distributed-ledger-technology-in-smart-cities"`, the action fails with the warning `"The slug 'distributed-ledger-technology-in-smart-cities' is already taken. Please customize it."`
+* **Postconditions**: The new project profile is successfully inserted, related members are linked, an audit entry is captured, and the directory lists the project.
+* **Involved Screens**: [Project Form Page (`/projects/new`)](#screen-c3), [Research Projects Directory Page (`/projects`)](#screen-c1).
+* **Involved Entities**: [Project (Proyecto)](Shared-Domain-Glossary#project), [Member (Miembro)](Shared-Domain-Glossary#member), [Audit Log (Log de Auditoría)](Shared-Domain-Glossary#audit-log).
+* **Evidence**: [`projects/actions.ts:L20-109`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/projects/actions.ts#L20-L109), [`projects/ProjectForm.tsx:L80-129`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/projects/ProjectForm.tsx#L80-L129).
+* **Confidence**: `[Observed]`
+
+#### Scenario C2: Associate Project Members
+* **Actor**: [EDITOR](Shared-Domain-Glossary#role) or [ADMIN](Shared-Domain-Glossary#role)
+* **Goal**: Modify the list of participating laboratory researchers associated with a project.
+* **Preconditions**:
+  * The target project profile exists.
+  * The actor is on the `/projects/[slug]/edit` form screen.
+* **Trigger**: The actor changes member checkboxes and saves changes.
+* **Main Flow**:
+  1. The actor views the `MemberSelector` widget.
+  2. The actor types `"Alejandro"` in the selector search bar to filter cards.
+  3. The actor clicks the checkbox on Alejandro's member card to add him as a participant.
+  4. The actor unchecks another researcher's card to remove their association.
+  5. The actor clicks "Save Changes".
+  6. The system executes the `updateProject` Server Action.
+  7. The server uses Prisma's `set` operation to overwrite the many-to-many member relationships with the new array of selected member IDs.
+  8. The system logs an `UPDATE` event to the [Audit Log](Shared-Domain-Glossary#audit-log) table, revalidates `/projects` and `/projects/[slug]` paths, and redirects back to `/projects/[slug]`.
+* **Postconditions**: The member linkages are updated in the database and immediately display in the project's detail sidebar.
+* **Involved Screens**: [Project Form Page (`/projects/[slug]/edit`)](#screen-c3), [Project Detail Page (`/projects/[slug]`)](#screen-c2).
+* **Involved Entities**: [Project (Proyecto)](Shared-Domain-Glossary#project), [Member (Miembro)](Shared-Domain-Glossary#member), [Audit Log (Log de Auditoría)](Shared-Domain-Glossary#audit-log).
+* **Evidence**: [`projects/actions.ts:L153-181`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/projects/actions.ts#L153-L181), [`projects/ProjectForm.tsx:L402-407`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/projects/ProjectForm.tsx#L402-L407).
+* **Confidence**: `[Observed]`
+
+#### Scenario C3: Toggle Featured Project
+* **Actor**: [EDITOR](Shared-Domain-Glossary#role) or [ADMIN](Shared-Domain-Glossary#role)
+* **Goal**: Mark a project as featured to display it in high-profile sections of the portal.
+* **Preconditions**:
+  * The target project profile exists.
+  * The actor is on the `/projects/[slug]/edit` form screen.
+* **Trigger**: The actor toggles the "Featured Project" switch and submits the form.
+* **Main Flow**:
+  1. The actor checks the "Featured Project" checkbox.
+  2. The actor clicks "Save Changes".
+  3. The system executes the `updateProject` Server Action setting the database field `featured = true`.
+  4. The system logs an `UPDATE` action to the [Audit Log](Shared-Domain-Glossary#audit-log), revalidates paths, and redirects back to the project detail view.
+* **Postconditions**: The project's featured flag is updated to `true` in the database, qualifying it for high-visibility home feeds.
+* **Involved Screens**: [Project Form Page (`/projects/[slug]/edit`)](#screen-c3), [Project Detail Page (`/projects/[slug]`)](#screen-c2).
+* **Involved Entities**: [Project (Proyecto)](Shared-Domain-Glossary#project), [Audit Log (Log de Auditoría)](Shared-Domain-Glossary#audit-log).
+* **Evidence**: [`projects/actions.ts:L155`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/projects/actions.ts#L155), [`projects/ProjectForm.tsx:L217-250`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/projects/ProjectForm.tsx#L217-L250).
+* **Confidence**: `[Observed]`
+
+#### Scenario C4: Search & Filter Projects
+* **Actor**: [User](Shared-Domain-Glossary#user) (Visitor)
+* **Goal**: Find research projects associated with specific keywords or funding bodies.
+* **Preconditions**:
+  * The actor is on the `/projects` directory page.
+* **Trigger**: The actor inputs a search keyword and clicks "Filter".
+* **Main Flow**:
+  1. The actor inputs `"CONICET"` in the search textfield.
+  2. The actor clicks "Filter".
+  3. The system reloads the page with URL parameters `?q=CONICET`.
+  4. The server queries all projects ordered by `endDate desc`.
+  5. The server filters the results in-memory by verifying case-insensitive matches in `title`, `code`, `director`, `coDirector`, `summary`, `fundingAgency`, or `tags`.
+  6. The server paginates the filtered list using the page and limit parameters.
+  7. The client displays the matched cards.
+* **Postconditions**: Only projects containing `"CONICET"` are rendered in the project cards catalog.
+* **Involved Screens**: [Research Projects Directory Page (`/projects`)](#screen-c1).
+* **Involved Entities**: [Project (Proyecto)](Shared-Domain-Glossary#project).
+* **Evidence**: [`projects/page.tsx:L54-70`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/projects/page.tsx#L54-L70).
+* **Confidence**: `[Observed]`
+
+#### Scenario C5: Delete Project with Active References (Referential Block)
+* **Actor**: [EDITOR](Shared-Domain-Glossary#role) or [ADMIN](Shared-Domain-Glossary#role)
+* **Goal**: Attempt to delete a project record that is linked to active research theses or publications.
+* **Preconditions**:
+  * The target project is linked to at least 1 [Thesis](Shared-Domain-Glossary#thesis) or [Publication](Shared-Domain-Glossary#publication) in the database.
+  * The actor is on the target project's `/projects/[slug]` detail page.
+* **Trigger**: The actor clicks "Delete Project" and clicks "Confirm Delete" inside the verification modal.
+* **Main Flow**:
+  1. The system invokes the `deleteProject` Server Action.
+  2. The server queries the database to find matching relationships in `Thesis`, `Scholarship`, and `Publication` tables pointing to this project's ID.
+  3. The server detects active associations, blocks the database deletion, and returns a JSON response containing `{ success: false, error: "REFERENTIAL_BLOCK", references }`.
+  4. The client component catches the referential block code.
+  5. The client closes the delete confirmation dialog and opens the **Referral Block Dialog**.
+  6. The dialog displays an error warning and lists all blocking academic theses, scholarships, or publications as clickable links.
+  7. The actor clicks one of the linked theses to navigate directly to its page and resolve the project link.
+* **Postconditions**: The project record is safely preserved in the database, preventing orphans, and the actor is provided with navigation paths to resolve associations.
+* **Involved Screens**: [Project Detail Page (`/projects/[slug]`)](#screen-c2), Delete Dialogs.
+* **Involved Entities**: [Project (Proyecto)](Shared-Domain-Glossary#project), [Thesis (Tesis)](Shared-Domain-Glossary#thesis), [Scholarship (Beca)](Shared-Domain-Glossary#scholarship), [Publication (Publicación)](Shared-Domain-Glossary#publication).
+* **Evidence**: [`projects/actions.ts:L199-230`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/projects/actions.ts#L199-L230), [`projects/[slug]/DeleteProjectButton.tsx:L50-55`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/projects/%5Bslug%5D/DeleteProjectButton.tsx#L50-L55), [`projects/[slug]/DeleteProjectButton.tsx:L117-239`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/projects/%5Bslug%5D/DeleteProjectButton.tsx#L117-L239).
+* **Confidence**: `[Observed]`
+
+---
+
+### 4. Business Rules
+
+#### Rule C1: Curator Authorization Tier
+* **Constraint**: All mutating operations (`CREATE`, `UPDATE`, `DELETE`) on project profiles must be rejected immediately unless the user has an active authenticated session holding either the [EDITOR](Shared-Domain-Glossary#role) or [ADMIN](Shared-Domain-Glossary#role) role.
+* **Evidence**: [`projects/actions.ts:L9-18`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/projects/actions.ts#L9-L18)
+* **Confidence**: `[Observed]`
+
+#### Rule C2: Strict Referential Deletion Protection
+* **Constraint**: A project record cannot be deleted from the database if there are active many-to-many associations linking it to any [Thesis](Shared-Domain-Glossary#thesis), [Scholarship](Shared-Domain-Glossary#scholarship), or [Publication](Shared-Domain-Glossary#publication) record. The deletion must be intercepted, blocked, and the curator prompted with navigation paths to resolve references.
+* **Evidence**: [`projects/actions.ts:L199-230`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/projects/actions.ts#L199-L230)
+* **Confidence**: `[Observed]`
+
+#### Rule C3: Mandatory Date Limits
+* **Constraint**: Registering or updating a project requires setting both a `startDate` and an `endDate` in the database.
+* **Evidence**: [`projects/actions.ts:L67-69`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/projects/actions.ts#L67-L69), [`projects/actions.ts:L149-151`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/projects/actions.ts#L149-L151)
+* **Confidence**: `[Observed]`
+
+#### Rule C4: Duplicate Title Warning Interceptor
+* **Constraint**: Unless explicitly bypassed by sending `ignoreDuplicateCheck = true`, the system must prevent the registration of multiple projects with identical titles (compared case-insensitively). The client-side form captures this block and prompts the user with a browser confirmation modal to allow the bypass.
+* **Evidence**: [`projects/actions.ts:L31-46`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/projects/actions.ts#L31-L46), [`projects/ProjectForm.tsx:L100-117`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/projects/ProjectForm.tsx#L100-L117)
+* **Confidence**: `[Observed]`
+
+#### Rule C5: Dynamic SEO Slug Generation
+* **Constraint**: If a custom SEO Slug is not supplied, the system must automatically normalize the project's title into a lowercase, URL-safe string by clearing diacritics/accents, dropping non-alphanumeric characters, replacing whitespace with hyphens, and trimming leading/trailing hyphens. Slug uniqueness is strictly checked and enforced.
+* **Evidence**: [`projects/actions.ts:L48-62`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/projects/actions.ts#L48-L62), [`projects/ProjectForm.tsx:L58-69`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/projects/ProjectForm.tsx#L58-L69)
+* **Confidence**: `[Observed]`
+
+#### Rule C6: Mandatory Audit Log Tracking
+* **Constraint**: Every successful project creation, modification, or deletion must instantly generate an entry in the transactional [Audit Log](Shared-Domain-Glossary#audit-log) table, recording the action type, entity type `"Project"`, project ID, slug, and curator details.
+* **Evidence**: [`projects/actions.ts:L102`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/projects/actions.ts#L102), [`projects/actions.ts:L185`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/projects/actions.ts#L185), [`projects/actions.ts:L237`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/projects/actions.ts#L237)
+* **Confidence**: `[Observed]`
+
+#### Rule C7: Plural Directors Legacy Field
+* **Constraint**: The fields `director` and `coDirector` are named singular in the database schema to avoid high-impact migrations, but are conceptually plural and may contain multiple director/co-director names (typically formatted as comma-separated values).
+* **Evidence**: [`Shared-Domain-Glossary.md:L107-108`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-wiki/Shared-Domain-Glossary.md#L107-L108), [`progress.md:L23-24`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/.ai/reverse-engineering/memorias-web/progress.md#L23-L24)
+* **Confidence**: `[Observed]`
+
+---
+
+### 5. Data and API Contracts
+
+#### Server Action: `createProject`
+* **Contract Endpoint**: Server Action invoked by `/projects/new`.
+* **Input Parameters (FormData)**:
+  * `title` (String, Required): Project name.
+  * `slug` (String, Optional): Custom URL safe path.
+  * `code` (String / Null): External project identifier.
+  * `startDate` / `endDate` (ISO Date Strings, Required).
+  * `director` / `coDirector` (String / Null): Mapped leadership names.
+  * `responsibleGroup` / `fundingAgency` / `amount` (String / Null): Administrative metadata.
+  * `summary` / `website` (String / Null): Description and homepage link.
+  * `tags` (Comma-separated string / Null): Topic keywords.
+  * `members` (Array of Strings): Selected member IDs to associate.
+  * `featured` (Boolean string, `"true"`/`"false"`).
+  * `ignoreDuplicateCheck` (Boolean string, `"true"`/`"false"`).
+* **Outputs**:
+  * Success: `{ success: true }`
+  * Title Duplicate: `{ success: false, duplicate: true, error: string }`
+  * Error: `{ success: false, error: string }`
+* **Evidence**: [`projects/actions.ts:L20-109`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/projects/actions.ts#L20-L109)
+* **Confidence**: `[Observed]`
+
+#### Server Action: `updateProject`
+* **Contract Endpoint**: Server Action invoked by `/projects/[slug]/edit`.
+* **Input Parameters**: `projectId` (String), and `formData` (FormData matching `createProject` schema).
+* **Outputs**:
+  * Success: `{ success: true }`
+  * Title Duplicate: `{ success: false, duplicate: true, error: string }`
+  * Error: `{ success: false, error: string }`
+* **Evidence**: [`projects/actions.ts:L111-193`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/projects/actions.ts#L111-L193)
+* **Confidence**: `[Observed]`
+
+#### Server Action: `deleteProject`
+* **Contract Endpoint**: Server Action invoked by `DeleteProjectButton`.
+* **Input Parameters**: `projectId` (String).
+* **Outputs**:
+  * Success: `{ success: true }`
+  * Referential Block: `{ success: false, error: "REFERENTIAL_BLOCK", references: { theses: [{title, slug}], scholarships: [{title, slug}], publications: [{title, slug}] } }`
+  * Error: `{ success: false, error: string }`
+* **Evidence**: [`projects/actions.ts:L195-241`](file:///Volumes/X-Wing/casco/Development/memorias-migration-antigrativy/memorias-web/src/app/projects/actions.ts#L195-L241)
+* **Confidence**: `[Observed]`
+
+---
+
+### 6. Negative Findings
+* **No Automated Currency/Amount Validation**: The `amount` field is stored and treated as a simple text string in the database. There is **no observed** numerical, currency-exchange, or validation check parsing the currency sign or total value (e.g. users write `$5,000,000 ARS` or `USD 10,000` arbitrarily).
+* **No Member Role Assignment inside Projects**: Although projects associate with multiple lab members, the linkage does **not observe** any specific role mapping on the association (e.g. designating a member as a "Researcher", "Coordinator", or "Advisor" inside that project). Members are simply listed as "Associated Members".
+* **No Automated Ending State Triggers**: There is **no observed** active state tracker or automated state transitions for project expiration. The project is rendered purely based on start and end dates.
+
+---
+
+### 7. Open Questions
+* **Budget Visibility and Copilot Masking**: The Copilot context uses Pydantic mappings that exclude budget fields (`amount`) for privacy. We should verify if there are other fields in `Project` which are masked from external API or LLM processing.
