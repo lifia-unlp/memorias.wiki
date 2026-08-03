@@ -21,6 +21,8 @@ Concepts and entities are conceptually separated into distinct **Bounded Context
 * [Scholarship (Beca)](#scholarship)
 * [Publication (Publicación)](#publication)
 * [Report (Reporte)](#report)
+* [Follow-Up Item (Item de Seguimiento)](#followupitem)
+* [Follow-Up History (Historial de Seguimiento)](#followuphistory)
 
 ### 2. [Identity & Access Management (IAM) Bounded Context (Generic Subdomain)](#iam-context)
 *Generic security, user, and session layers specific to application access. Utilized by `memorias-web`.*
@@ -231,6 +233,52 @@ The Core Domain models represent the real-world entities and workflows of an aca
 
 ### Relationships
 * **User**: Many-to-One -> Belongs to the registered [User](#user) in the IAM context who designed and owns the report template.
+
+---
+
+<a id="followupitem"></a>
+## Follow-Up Item (Item de Seguimiento)
+* **Definition**: A Core Domain entity representing a planned research initiative, draft publication, or candidate grant/thesis under tracking. It holds statuses and logs changes and notes discussed in follow-up meetings, eventually materializing into a core entity.
+* **Confidence Level**: `[Inferred]`
+* **Evidence**: Proposed and approved requirements for tracking meetings.
+
+### Attributes & Fields
+| Field Name | Data Type | Constraints / Attributes | Description | Evidence & Confidence |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | `String` | Primary Key, UUID | Unique identifier of the follow-up item. | `[Inferred]` |
+| `title` | `String` | Required | Title or idea summary of the item. | `[Inferred]` |
+| `description` | `String?` | Optional | Sentence or short description of the idea/plan. | `[Inferred]` |
+| `category` | `FollowUpCategory` | Enum | The category of the item (`PUBLICATION`, `PROJECT`, `THESIS`, `SCHOLARSHIP`). | `[Inferred]` |
+| `status` | `FollowUpStatus` | Enum | Current tracking status of the item. | `[Inferred]` |
+| `archived` | `Boolean` | Default: `false` | Status indicating if the item is archived and hidden from active boards. | `[Inferred]` |
+
+### Relationships
+* **Responsible Members**: Many-to-Many -> [Members](#member) assigned as responsible for tracking and updating this item.
+* **Materialized Entity**: One-to-One (Optional) -> Link to the concrete materialized core entity (`Publication`, `Project`, `Thesis`, or `Scholarship`) once completed.
+* **History**: One-to-Many -> Log of status transitions and meeting comments (`FollowUpHistory`).
+
+---
+
+<a id="followuphistory"></a>
+## Follow-Up History (Historial de Seguimiento)
+* **Definition**: A Core Domain entity that records a single status transition and associated meeting notes for a `FollowUpItem`.
+* **Confidence Level**: `[Inferred]`
+* **Evidence**: Proposed and approved requirements for tracking meetings.
+
+### Attributes & Fields
+| Field Name | Data Type | Constraints / Attributes | Description | Evidence & Confidence |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | `String` | Primary Key, UUID | Unique identifier of the history entry. | `[Inferred]` |
+| `followUpItemId` | `String` | Foreign Key | The associated follow-up item. | `[Inferred]` |
+| `fromStatus` | `FollowUpStatus` | Enum | State of the item prior to the update. | `[Inferred]` |
+| `toStatus` | `FollowUpStatus` | Enum | State of the item after the update. | `[Inferred]` |
+| `notes` | `String?` | Optional | Comments, news, or meeting notes logged during this change. | `[Inferred]` |
+| `meetingDate` | `DateTime` | Default: `now()` | The timestamp when the update was recorded. | `[Inferred]` |
+| `loggedById` | `String?` | Foreign Key | The User who performed the status update. | `[Inferred]` |
+
+### Relationships
+* **Follow-Up Item**: Many-to-One -> The parent [Follow-Up Item](#followupitem) this log entry belongs to.
+* **Logged By**: Many-to-One (Optional) -> The [User](#user) who logged this update.
 
 ---
 

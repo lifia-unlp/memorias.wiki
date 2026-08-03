@@ -1905,6 +1905,146 @@ Access is restricted; only active users holding [ADMIN](Shared-Domain-Glossary#r
 ### 7. Open Questions
 * **Automated Audit Archive**: We should clarify if future expansions will require automated data archiving or purging of audit logs after a set period to prevent database size inflation.
 
+---
+---
+
+## 📚 Module I: Follow-Up & Meetings System
+
+This module covers tracking preliminary plans, draft papers, and proposals under evaluation, as well as facilitating the periodic group progress-tracking meetings.
+
+---
+
+### 1. Application Overview (Module I)
+To support progress-tracking meetings without corrupting core data validations (e.g. publication BibTeX requirements), the system introduces [Follow-Up Items (Item de Seguimiento)](Shared-Domain-Glossary#followupitem) and their associated transition [Follow-Up History (Historial de Seguimiento)](Shared-Domain-Glossary#followuphistory) entries.
+
+Researchers can log preliminary ideas or submissions, assign themselves or others as `responsibleMembers`, transition statuses through defined lifecycle steps, and document notes from meetings. Once a plan matures (e.g., an article is officially published or a project starts), the item is materialized into a core domain record, maintaining a permanent link back to its tracking history.
+
+---
+
+### 2. Screen Inventory
+
+#### Screen I1: Personal Follow-Up Dashboard (`/reports/follow-up`)
+* **Purpose**: Personal work area where researchers view and update the status and meeting notes of items for which they are responsible.
+* **Observable Interface Widgets**:
+  * **Header**: Title "My Follow-Up Items" with a `"Create Plan"` CTA button.
+  * **Active Items List**: Renders card or table lists of non-archived items where the logged-in member is in `responsibleMembers`. Each row/card displays:
+    * Title & Category badge (`PUBLICATION`, `PROJECT`, `THESIS`, `SCHOLARSHIP`).
+    * Current Status dropdown (options: `PLANNING`, `UNDER_EVALUATION`, `ACCEPTED`, `REJECTED`, `IN_PROGRESS`, `COMPLETED`).
+    * Description / Idea snippet.
+    * Textarea for new update comments ("Add Meeting Note").
+    * Save/Update button.
+  * **Create Plan Dialog**: Form with fields:
+    * Title (Required) and Description (Optional).
+    * Category select dropdown.
+    * Responsibles selector (multi-select mapping active members, defaulting to the current user's linked member).
+
+#### Screen I2: Meeting Dashboard Page (`/reports/meet`)
+* **Purpose**: Collaborative dashboard designed to be projected or viewed during periodic follow-up meetings, highlighting recent progress updates.
+* **Observable Interface Widgets**:
+  * **Header Area**: Title "Follow-Up Meeting Dashboard" with date range picker (defaults to last 7 days) and a `"Generate Minutes"` CTA.
+  * **Recent Changes Panel**: Highlights items updated within the selected range, showing:
+    * Item title, category, and status transition (e.g. `PLANNING` -> `UNDER_EVALUATION`).
+    * The author and content of the latest updates / comments from the history log.
+  * **Collaborative Board**: List of all active follow-up items grouped by Category or Status, allowing any user to edit statuses, add comments in real-time, or toggle archiving.
+  * **Generate Minutes Dialog**: Preview of all changes from the meeting period with a copy-to-clipboard or export layout.
+
+#### Screen I3: Global Follow-Up Management Page (`/reports/follow-up/all`)
+* **Purpose**: Console allowing researchers and administrators to view, filter, and edit all items, including archived items and those assigned to other members.
+* **Observable Interface Widgets**:
+  * **Search & Filters Card**: Text search, category dropdown, status dropdown, and a `"Show Archived"` toggle.
+  * **Global Items Grid**: Displays all matched items with edit controls and an `"Archive/Unarchive"` toggle.
+
+---
+
+### 3. Requirements-Analysis Scenarios
+
+#### Scenario I1: Update Personal Follow-Up Items
+* **Actor**: [USER](Shared-Domain-Glossary#role) (Authenticated researcher)
+* **Goal**: Update status and log comments for assigned tasks prior to the periodic meeting.
+* **Preconditions**:
+  * The user is logged in, has a linked physical Member profile, and is on Screen I1.
+* **Trigger**: The researcher modifies an item's status and clicks `"Save Update"`.
+* **Main Flow**:
+  1. The researcher selects a new status (e.g. `UNDER_EVALUATION`) and types a note (e.g. "Draft submitted to IEEE Access").
+  2. The researcher clicks `"Save Update"`.
+  3. The client calls the `updateFollowUpItemStatus` Server Action.
+  4. The server validates that the active session user exists.
+  5. The server updates the `status` of the `FollowUpItem` in the database.
+  6. The server inserts a new `FollowUpHistory` record containing the previous status, the new status, the note content, the timestamp, and the author's user ID.
+  7. The server revalidates `/reports/follow-up`.
+* **Postconditions**: The status change and comments are persisted and visible on the meeting dashboard.
+
+#### Scenario I2: Review Recent Meeting Changes
+* **Actor**: Meeting Moderator / Participant
+* **Goal**: Project or view the changes that occurred during the week to lead the meeting discussion.
+* **Preconditions**:
+  * The user is on Screen I2.
+* **Trigger**: Screen I2 renders or the user selects a custom date range.
+* **Main Flow**:
+  1. The user navigates to `/reports/meet`.
+  2. The page queries the `FollowUpHistory` table for records created in the last 7 days.
+  3. The page fetches associated `FollowUpItem` details.
+  4. The dashboard displays the items, showing high-contrast transition badges and notes written by the researchers before the meeting.
+  5. The team reviews each item sequentially.
+* **Postconditions**: The team reviews all active updates in a structured manner.
+
+#### Scenario I3: Archive Follow-Up Item
+* **Actor**: [USER](Shared-Domain-Glossary#role)
+* **Goal**: Archive a completed or discarded item so it no longer clutters the active dashboards.
+* **Preconditions**:
+  * The user is on Screen I1 or Screen I3.
+* **Trigger**: The user clicks the `"Archive"` toggle on an item.
+* **Main Flow**:
+  1. The user clicks `"Archive"` on the target item.
+  2. The client invokes the `archiveFollowUpItem` Server Action.
+  3. The server sets the `archived` attribute of the `FollowUpItem` to `true`.
+  4. The path is revalidated, and the item disappears from active listings.
+* **Postconditions**: The item is archived and only visible in global searches with the "Show Archived" filter enabled.
+
+#### Scenario I4: Materialize Follow-Up Item
+* **Actor**: [USER](Shared-Domain-Glossary#role)
+* **Goal**: Connect a completed plan with its materialized core domain representation (e.g., creating a formal publication).
+* **Preconditions**:
+  * A `FollowUpItem` of category `PUBLICATION` exists in status `ACCEPTED`.
+* **Trigger**: The researcher clicks `"Materialize into Publication"` on Screen I1.
+* **Main Flow**:
+  1. The system opens the Publication Form (Screen B3), pre-filling the title from the follow-up item.
+  2. The researcher completes the mandatory BibTeX data, ranking, and authors, and clicks Save.
+  3. The server creates the `Publication` record.
+  4. The server updates the `Publication` record's `followUpItemId` field to point to the source `FollowUpItem`.
+  5. The server sets the status of the `FollowUpItem` to `COMPLETED`.
+* **Postconditions**: The publication is created in the core domain, linked to the follow-up tracker.
+
+---
+
+### 4. Business Rules
+
+#### Rule I1: Collaborative Visibility
+* **Constraint**: Any authenticated, active user can view and edit any follow-up item or history log, enabling collaborative edits during meetings. However, personal dashboard views default to items where the user is an assigned responsible member.
+
+#### Rule I2: Status-Transition History Log
+* **Constraint**: The system must never change a `FollowUpItem` status without writing a corresponding `FollowUpHistory` record. This tracking must occur transactionally.
+
+#### Rule I3: Single Materialization Enjoinment
+* **Constraint**: A `FollowUpItem` can materialize into at most one concrete core domain entity. The relation `followUpItemId` in `Publication`, `Project`, `Thesis`, and `Scholarship` is uniquely constrained (`@unique`).
+
+---
+
+### 5. Data and API Contracts
+
+#### Server Action: `createFollowUpItem`
+* **Input Parameters**: `title` (String), `description` (String, Optional), `category` (Enum), `responsibleMemberIds` (Array of Strings).
+* **Outputs**: `{ success: true, itemId: String }` or `{ success: false, error: string }`.
+
+#### Server Action: `updateFollowUpItemStatus`
+* **Input Parameters**: `itemId` (String), `status` (Enum), `notes` (String, Optional).
+* **Outputs**: `{ success: true }` or `{ success: false, error: string }`.
+
+#### Server Action: `archiveFollowUpItem`
+* **Input Parameters**: `itemId` (String), `archived` (Boolean).
+* **Outputs**: `{ success: true }` or `{ success: false, error: string }`.
+
+
 
 
 
