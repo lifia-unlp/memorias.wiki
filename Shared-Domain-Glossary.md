@@ -253,7 +253,7 @@ The Core Domain models represent the real-world entities and workflows of an aca
 | `archived` | `Boolean` | Default: `false` | Status indicating if the item is archived and hidden from active boards. | `[Inferred]` |
 
 ### Relationships
-* **Responsible Members**: Many-to-Many -> [Members](#member) assigned as responsible for tracking and updating this item.
+* **Owners**: Many-to-Many -> [Members](#member) assigned as owners responsible for tracking and updating this item.
 * **Materialized Entity**: One-to-One (Optional) -> Link to the concrete materialized core entity (`Publication`, `Project`, `Thesis`, or `Scholarship`) once completed.
 * **History**: One-to-Many -> Log of status transitions and meeting comments (`FollowUpHistory`).
 
