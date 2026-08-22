@@ -1479,9 +1479,9 @@ This module covers the dynamic, highly custom academic research report builder. 
 ---
 
 ### 1. Application Overview (Module G)
-Adhering to Domain-Driven Design (DDD) principles, the reporting domain is represented by the [Report](Shared-Domain-Glossary#report) Core Domain entity. It is decoupled from IAM authentication contexts and infrastructure details. Templated [Report](Shared-Domain-Glossary#report) configurations are persisted in the database as a plain JSON array of blocks (`blocks` field). This array tracks custom sorting, filtering parameters, and optional summary outputs. 
+Adhering to Domain-Driven Design (DDD) principles, the reporting domain is represented by the [Report](Shared-Domain-Glossary#report) Core Domain entity. It is decoupled from IAM authentication contexts and infrastructure details. Templated [Report](Shared-Domain-Glossary#report) configurations are persisted in the database as a plain JSON array of blocks (`blocks` field). This array tracks custom sorting, filtering parameters, and custom block rendering templates (`template` field). 
 
-Through the Report Builder, active users can dynamically add dynamic elements (Publications, Projects, Scholarships, Theses blocks) alongside free-form Markdown text blocks. These dynamic blocks execute server-side query actions (`queryPublications`, `queryProjects`, etc.) filtering catalog records by timeline range, specific [Member](Shared-Domain-Glossary#member) relations, or document classifications. The interface integrates a live preview canvas matching standard A4 dimensions. This preview re-compiles in real-time as users modify filters. Finished documents can be distraction-free reviewed, exported as clean Markdown text files (`.md`), or natively printed/downloaded to PDF.
+Through the Report Builder, active users can dynamically add dynamic elements (Publications, Projects, Scholarships, Theses blocks) alongside free-form Markdown text blocks. Each dynamic block incorporates an editable micro-template engine supporting property substitution (`{{variable}}`), unescaped HTML (`{{{citationHtml}}}`), conditionals (`{{#if variable}}...{{else}}...{{/if}}`), and pattern-based date formatting (`{{date startDate "MM/YYYY"}}`). Dynamic blocks execute server-side query actions (`queryPublications`, `queryProjects`, etc.) filtering catalog records by timeline range, specific [Member](Shared-Domain-Glossary#member) relations, or document classifications. The interface integrates a live preview canvas matching standard A4 dimensions. This preview re-compiles in real-time as users modify filters or templates. Finished documents can be distraction-free reviewed, exported as clean Markdown text files (`.md`), or natively printed/downloaded to PDF.
 
 ---
 
@@ -1513,13 +1513,13 @@ Through the Report Builder, active users can dynamically add dynamic elements (P
   * **Blocks Configuration Panel**: A stacked list of active blocks. Each block card renders:
     * Block Header: Displays index number, type badge (e.g. `markdown`, `publications`), `"Up"`/`"Down"` reordering buttons, and a `"Delete"` button.
     * Markdown Textarea: (Markdown type only) Multiline text input styled with monospace font for rich description entries.
-    * Publications Config Fields: (Publications type only) `"Citation format"` dropdown (APA, Vancouver, Harvard), `"Start Year"` and `"End Year"` textfields, and a chip selector group of all distinct `publicationTypes`.
+    * Publications Config Fields: (Publications type only) `"Citation format"` dropdown (APA, Vancouver, Harvard, BibTeX), `"Start Year"` and `"End Year"` textfields, and a chip selector group of all distinct `publicationTypes`.
     * Deliverables Config Fields: (Projects, Scholarships, Theses types) Timeline range inputs (from/to) and level/type chip groups (e.g. `thesisLevels` or `scholarshipTypes`).
     * Member Filter Chip Group: (Active in all dynamic blocks) Checklist of all laboratory [Member](Shared-Domain-Glossary#member) records. Selecting members restricts block records.
     * Sort Controls: (All dynamic blocks) `"Sort By"` dropdown (Timeline/Year, Title) and `"Direction"` dropdown (Ascending, Descending).
-    * Toggle Checkbox: `"Show Summary Text (if available)"`.
+    * Block Rendering Template Editor: (All dynamic blocks) Multiline text field with a `"Reset Default Template"` action button, displaying available handlebars variables and date helpers.
     * Items Counter: Chip displaying the number of database records matching the active filters.
-  * **Live Preview Sidebar / Right Column**: A sticky card container designed as a standard A4 card layout. It renders a clean page layout of the compiled report (markdown parsed text, formatted bibliography citations, concatenated project timelines, and summary details), updating automatically when filters change. Contains a loading screen overlay during compilations.
+  * **Live Preview Sidebar / Right Column**: A sticky card container designed as a standard A4 card layout. It renders a clean page layout of the compiled report (markdown parsed text, formatted bibliography citations, concatenated project timelines, and summary details), updating automatically when filters or templates change. Contains a loading screen overlay during compilations.
 * **Flows & Navigation**:
   * Clicking any palette item appends a new block to the stack and schedules a compile.
   * Clicking block `"Up"` or `"Down"` reorders blocks in the array, dynamically re-rendering the editor list and A4 preview.
