@@ -274,11 +274,11 @@ The Core Domain models represent the real-world entities and workflows of an aca
 | `toStatus` | `FollowUpStatus` | Enum | State of the item after the update. | `[Inferred]` |
 | `notes` | `String?` | Optional | Comments, news, or meeting notes logged during this change. | `[Inferred]` |
 | `meetingDate` | `DateTime` | Default: `now()` | The timestamp when the update was recorded. | `[Inferred]` |
-| `loggedById` | `String?` | Foreign Key | The User who performed the status update. | `[Inferred]` |
+| `loggedById` | `String?` | Foreign Key | The [User](#user) on whose behalf the update is reported and who presents it in the meeting; not necessarily the account that entered the text. | `[Observed]` |
 
 ### Relationships
 * **Follow-Up Item**: Many-to-One -> The parent [Follow-Up Item](#followupitem) this log entry belongs to.
-* **Logged By**: Many-to-One (Optional) -> The [User](#user) who logged this update.
+* **Logged By**: Many-to-One (Optional) -> The [User](#user) represented by this update and responsible for presenting it. Selected through "On behalf of"; editable by any active [User](#user). Existing assignments retain their value. The original writer is not separately preserved. `[Observed]` Evidence: `follow-up/actions.ts`, `FollowUpClient.tsx`, `MeetClient.tsx`.
 
 ---
 

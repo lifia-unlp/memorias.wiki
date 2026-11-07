@@ -1970,7 +1970,7 @@ Researchers can log preliminary ideas or submissions, assign themselves or other
   3. The client calls the `updateFollowUpItemStatus` Server Action.
   4. The server validates that the active session user exists.
   5. The server updates the `status` of the `FollowUpItem` in the database.
-  6. The server inserts a new `FollowUpHistory` record containing the previous status, the new status, the note content, the timestamp, and the author's user ID.
+  6. The server inserts a new `FollowUpHistory` record containing the previous status, the new status, the note content, the timestamp, and the ID of the [User](Shared-Domain-Glossary#user) selected in "On behalf of" (the current account by default).
   7. The server revalidates `/reports/follow-up`.
 * **Postconditions**: The status change and comments are persisted and visible on the meeting dashboard.
 
@@ -2025,6 +2025,14 @@ Researchers can log preliminary ideas or submissions, assign themselves or other
 #### Rule I2: Status-Transition History Log
 * **Constraint**: The system must never change a `FollowUpItem` status without writing a corresponding `FollowUpHistory` record. This tracking must occur transactionally.
 
+#### Rule I4: Reporting on behalf of another person
+* **Confidence**: `[Observed]`.
+* **Constraint**: `loggedById` on [Follow-Up History](Shared-Domain-Glossary#followuphistory) identifies the [User](Shared-Domain-Glossary#user) represented by the update and responsible for presenting it, rather than necessarily identifying its writer. Any active [User](Shared-Domain-Glossary#user) can assign or change it through "On behalf of" when creating or editing an update on a [Follow-Up Item](Shared-Domain-Glossary#followupitem).
+* **Validation and defaults**: New assignments must reference an active [User](Shared-Domain-Glossary#user). Creation defaults to the current account. Editing without a new selection preserves the previous assignment, including inactive or empty historical assignments.
+* **Display and meeting behavior**: Attribution reads "On behalf of {name/email} on {meetingDate}" in history and latest updates. Meeting grouping uses the selected account's email; the type view also identifies the represented person. Changing the assignment does not change `meetingDate`, ownership, or editing permissions.
+* **Historical behavior**: Existing records retain their assigned value under the new meaning. A separate identity for the original writer is not stored; no database migration is required.
+* **Evidence**: `src/app/reports/follow-up/actions.ts`, `ReporterSelect.tsx`, `FollowUpClient.tsx`, `src/app/reports/meet/MeetClient.tsx` and their automated tests.
+
 #### Rule I3: Single Materialization Enjoinment
 * **Constraint**: A `FollowUpItem` can materialize into at most one concrete core domain entity. The relation `followUpItemId` in `Publication`, `Project`, `Thesis`, and `Scholarship` is uniquely constrained (`@unique`).
 
@@ -2033,11 +2041,11 @@ Researchers can log preliminary ideas or submissions, assign themselves or other
 ### 5. Data and API Contracts
 
 #### Server Action: `createFollowUpItem`
-* **Input Parameters**: `title` (String), `description` (String, Optional), `category` (Enum), `responsibleMemberIds` (Array of Strings).
+* **Input Parameters**: `title` (String), `description` (String, Optional), `category` (Enum), `ownerIds` (Array of Strings), `loggedById` (String, Optional; represented [User](Shared-Domain-Glossary#user), defaults to the current account).
 * **Outputs**: `{ success: true, itemId: String }` or `{ success: false, error: string }`.
 
 #### Server Action: `updateFollowUpItemStatus`
-* **Input Parameters**: `itemId` (String), `status` (Enum), `notes` (String, Optional).
+* **Input Parameters**: `itemId` (String), `status` (Enum), `notes` (String, Optional), `reporterId` (String, Optional; active represented [User](Shared-Domain-Glossary#user), defaults to the current account).
 * **Outputs**: `{ success: true }` or `{ success: false, error: string }`.
 
 #### Server Action: `archiveFollowUpItem`
@@ -2049,3 +2057,13 @@ Researchers can log preliminary ideas or submissions, assign themselves or other
 
 
 
+
+#### Server Action: `updateFollowUpHistory`
+* **Confidence**: `[Observed]`.
+* **Input Parameters**: `historyId` (String), `notes` (String), `loggedById` (String, Optional). Omission preserves the represented [User](Shared-Domain-Glossary#user) of the [Follow-Up History](Shared-Domain-Glossary#followuphistory). Explicit assignment requires an active account.
+* **Outputs**: `{ success: true, history }`; invalid assignments or inactive sessions throw an error.
+
+#### Server Action: `getFollowUpReporters`
+* **Confidence**: `[Observed]`.
+* **Authorization**: Active authenticated [User](Shared-Domain-Glossary#user).
+* **Outputs**: `{ users: [{ id, name, email }], currentUserId }`, containing only active accounts, ordered by name and email.
