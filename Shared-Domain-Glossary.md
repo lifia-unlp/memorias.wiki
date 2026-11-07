@@ -278,7 +278,7 @@ The Core Domain models represent the real-world entities and workflows of an aca
 
 ### Relationships
 * **Follow-Up Item**: Many-to-One -> The parent [Follow-Up Item](#followupitem) this log entry belongs to.
-* **Logged By**: Many-to-One (Optional) -> The [User](#user) represented by this update and responsible for presenting it. Selected through "On behalf of"; editable by any active [User](#user). Existing assignments retain their value. The original writer is not separately preserved. `[Observed]` Evidence: `follow-up/actions.ts`, `FollowUpClient.tsx`, `MeetClient.tsx`.
+* **Logged By**: Many-to-One (Optional) -> The [User](#user) represented by this update and responsible for presenting it. Assigned automatically to the logged-in [User](#user) when creating an update. Changeable through "On behalf of" only while editing an existing entry, by any active [User](#user). Existing assignments retain their value. The original writer is not separately preserved. `[Observed]` Evidence: `follow-up/actions.ts`, `FollowUpClient.tsx`, `MeetClient.tsx`.
 
 ---
 

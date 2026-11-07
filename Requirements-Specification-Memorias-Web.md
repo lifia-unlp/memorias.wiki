@@ -1970,7 +1970,7 @@ Researchers can log preliminary ideas or submissions, assign themselves or other
   3. The client calls the `updateFollowUpItemStatus` Server Action.
   4. The server validates that the active session user exists.
   5. The server updates the `status` of the `FollowUpItem` in the database.
-  6. The server inserts a new `FollowUpHistory` record containing the previous status, the new status, the note content, the timestamp, and the ID of the [User](Shared-Domain-Glossary#user) selected in "On behalf of" (the current account by default).
+  6. The server inserts a new `FollowUpHistory` record containing the previous status, the new status, the note content, the timestamp, and the ID of the [User](Shared-Domain-Glossary#user) currently logged in; the creation form has no "On behalf of" selector.
   7. The server revalidates `/reports/follow-up`.
 * **Postconditions**: The status change and comments are persisted and visible on the meeting dashboard.
 
@@ -2027,8 +2027,8 @@ Researchers can log preliminary ideas or submissions, assign themselves or other
 
 #### Rule I4: Reporting on behalf of another person
 * **Confidence**: `[Observed]`.
-* **Constraint**: `loggedById` on [Follow-Up History](Shared-Domain-Glossary#followuphistory) identifies the [User](Shared-Domain-Glossary#user) represented by the update and responsible for presenting it, rather than necessarily identifying its writer. Any active [User](Shared-Domain-Glossary#user) can assign or change it through "On behalf of" when creating or editing an update on a [Follow-Up Item](Shared-Domain-Glossary#followupitem).
-* **Validation and defaults**: New assignments must reference an active [User](Shared-Domain-Glossary#user). Creation defaults to the current account. Editing without a new selection preserves the previous assignment, including inactive or empty historical assignments.
+* **Constraint**: `loggedById` on [Follow-Up History](Shared-Domain-Glossary#followuphistory) identifies the [User](Shared-Domain-Glossary#user) represented by the update and responsible for presenting it, rather than necessarily identifying its writer. Any active [User](Shared-Domain-Glossary#user) can change it through "On behalf of" only when editing an existing update on a [Follow-Up Item](Shared-Domain-Glossary#followupitem).
+* **Validation and defaults**: New assignments must reference an active [User](Shared-Domain-Glossary#user). Creation always assigns the current account automatically, without a selector. Editing without a new selection preserves the previous assignment, including inactive or empty historical assignments.
 * **Display and meeting behavior**: Attribution reads "On behalf of {name/email} on {meetingDate}" in history and latest updates. Meeting grouping uses the selected account's email; the type view also identifies the represented person. Changing the assignment does not change `meetingDate`, ownership, or editing permissions.
 * **Historical behavior**: Existing records retain their assigned value under the new meaning. A separate identity for the original writer is not stored; no database migration is required.
 * **Evidence**: `src/app/reports/follow-up/actions.ts`, `ReporterSelect.tsx`, `FollowUpClient.tsx`, `src/app/reports/meet/MeetClient.tsx` and their automated tests.
@@ -2041,11 +2041,11 @@ Researchers can log preliminary ideas or submissions, assign themselves or other
 ### 5. Data and API Contracts
 
 #### Server Action: `createFollowUpItem`
-* **Input Parameters**: `title` (String), `description` (String, Optional), `category` (Enum), `ownerIds` (Array of Strings), `loggedById` (String, Optional; represented [User](Shared-Domain-Glossary#user), defaults to the current account).
+* **Input Parameters**: `title` (String), `description` (String, Optional), `category` (Enum), `ownerIds` (Array of Strings). The initial [Follow-Up History](Shared-Domain-Glossary#followuphistory) is assigned to the logged-in [User](Shared-Domain-Glossary#user).
 * **Outputs**: `{ success: true, itemId: String }` or `{ success: false, error: string }`.
 
 #### Server Action: `updateFollowUpItemStatus`
-* **Input Parameters**: `itemId` (String), `status` (Enum), `notes` (String, Optional), `reporterId` (String, Optional; active represented [User](Shared-Domain-Glossary#user), defaults to the current account).
+* **Input Parameters**: `itemId` (String), `status` (Enum), `notes` (String, Optional). New [Follow-Up History](Shared-Domain-Glossary#followuphistory) is always assigned to the logged-in [User](Shared-Domain-Glossary#user).
 * **Outputs**: `{ success: true }` or `{ success: false, error: string }`.
 
 #### Server Action: `archiveFollowUpItem`
